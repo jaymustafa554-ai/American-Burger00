@@ -1,0 +1,2872 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMERICAN BURGER — Commande en Ligne & Retrait au Restaurant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brandRed: '#D71920',
+            brandRedDark: '#B31218',
+            brandBlack: '#171717',
+            brandWhite: '#FFFFFF',
+            brandYellow: '#FFC72C',
+            brandGray: '#F4F4F4',
+            waveBlue: '#1DC4FF',
+            waveDark: '#006699'
+          },
+          fontFamily: {
+            display: ['"Oswald"', 'Impact', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #FFFFFF;
+      color: #171717;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Oswald', sans-serif;
+      letter-spacing: 0.01em;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-brandWhite text-brandBlack pb-16 lg:pb-0">
+
+  <!-- CONTENEUR RACINE GLOBAL (SITE CLIENT OU ESPACE ADMIN) -->
+  <div id="app-shell"></div>
+
+  <!-- TIROIR PANIER RAPIDE (CLIENT) -->
+  <div id="cart-drawer-backdrop" onclick="toggleCartDrawer(false)" class="fixed inset-0 bg-brandBlack/60 z-50 hidden transition-opacity"></div>
+  <aside id="cart-drawer" class="fixed top-0 right-0 bottom-0 w-full max-w-md bg-brandWhite z-50 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+    <div class="px-5 py-4 bg-brandBlack text-brandWhite flex items-center justify-between">
+      <div class="flex items-center space-x-2.5">
+        <span class="font-display text-xl uppercase tracking-wide">Mon Panier</span>
+        <span id="drawer-cart-badge" class="px-2 py-0.5 bg-brandYellow text-brandBlack text-xs font-bold rounded-full">0</span>
+      </div>
+      <button onclick="toggleCartDrawer(false)" aria-label="Fermer" class="p-1.5 text-brandWhite/80 hover:text-brandWhite text-2xl leading-none">&times;</button>
+    </div>
+
+    <div class="px-5 py-2.5 bg-brandGray border-b border-gray-200 flex items-center space-x-2 text-xs font-medium text-brandBlack">
+      <svg class="w-4 h-4 text-brandRed flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+      </svg>
+      <span>Retrait gratuit uniquement sur place au restaurant</span>
+    </div>
+
+    <div id="drawer-cart-body" class="flex-1 overflow-y-auto px-5 py-4 divide-y divide-gray-200"></div>
+    <div id="drawer-cart-footer" class="p-5 bg-brandGray border-t border-gray-200"></div>
+  </aside>
+
+  <!-- MODALE PERSONNALISATION PRODUIT (PAGE 3) -->
+  <div id="product-modal" class="fixed inset-0 bg-brandBlack/70 backdrop-blur-[1px] z-50 hidden items-center justify-center p-3 sm:p-6">
+    <div class="bg-brandWhite w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-xl shadow-2xl relative">
+      <button onclick="closeProductModal()" aria-label="Fermer" class="sticky top-3 float-right mr-3 mt-3 z-10 w-9 h-9 rounded-full bg-brandBlack text-brandWhite flex items-center justify-center text-xl hover:bg-brandRed transition-colors">&times;</button>
+      <div id="product-modal-content" class="clear-both"></div>
+    </div>
+  </div>
+
+  <!-- MODALE ADMIN (DÉTAIL COMMANDE OU ÉDITION PRODUIT/CATÉGORIE) -->
+  <div id="admin-modal" class="fixed inset-0 bg-brandBlack/70 z-50 hidden items-center justify-center p-3 sm:p-6">
+    <div class="bg-brandWhite w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-xl shadow-2xl relative p-6 sm:p-8">
+      <button onclick="closeAdminModal()" aria-label="Fermer" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-brandGray text-brandBlack flex items-center justify-center text-xl hover:bg-brandBlack hover:text-brandWhite transition-colors">&times;</button>
+      <div id="admin-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATIONS TOAST (CLIENT & WHATSAPP/SMS SIMULÉ) -->
+  <div id="toast-container" class="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 flex flex-col space-y-2.5 max-w-sm w-full pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. UTILITAIRES & DONNÉES DE DÉMONSTRATION (MODIFIABLES VIA L'ADMIN)
+    // =========================================================================
+    function formatFCFA(val) {
+      return Number(val || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' FCFA';
+    }
+
+    const DEFAULT_SETTINGS = {
+      restaurantName: 'AMERICAN BURGER',
+      phone: 'À renseigner (Ex: +221 77 000 00 00)',
+      whatsapp: 'À renseigner (Ex: +221 77 000 00 00)',
+      address: 'Emplacement à renseigner (Établissement unique — Retrait sur place uniquement)',
+      hours: 'À renseigner (Ex: Lun – Dim : 11h30 – 00h00)',
+      pickupInfo: 'Présentez votre numéro de commande au comptoir « Retrait Express » dès réception de la notification « Prête à être récupérée ».',
+      instagram: '@americanburger_officiel',
+      tiktok: '@americanburger_officiel'
+    };
+
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat-1', name: 'Burgers', order: 1, icon: '🍔', image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80' },
+      { id: 'cat-2', name: 'Poulet', order: 2, icon: '🍗', image: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=800&q=80' },
+      { id: 'cat-3', name: 'Menus & Combos', order: 3, icon: '🍟', image: 'https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?auto=format&fit=crop&w=800&q=80' },
+      { id: 'cat-4', name: 'Sandwichs', order: 4, icon: '🥪', image: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=800&q=80' },
+      { id: 'cat-5', name: 'Snacks', order: 5, icon: '🧀', image: 'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=800&q=80' },
+      { id: 'cat-6', name: 'Accompagnements', order: 6, icon: '🥔', image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80' },
+      { id: 'cat-7', name: 'Boissons', order: 7, icon: '🥤', image: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=800&q=80' },
+      { id: 'cat-8', name: 'Desserts', order: 8, icon: '🍨', image: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=800&q=80' }
+    ];
+
+    const DEFAULT_PRODUCTS = [
+      {
+        id: 'prod-1',
+        name: 'Double Smash Cheese (Démo)',
+        category: 'Burgers',
+        price: 4500,
+        oldPrice: null,
+        promoBadge: 'Best-Seller',
+        isPromo: false,
+        isBestseller: true,
+        available: true,
+        description: 'Deux steaks de bœuf saisis à la plancha, double cheddar fondant, oignons caramélisés, cornichons et sauce maison.',
+        image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['size_burger', 'supplements_burger', 'sauces']
+      },
+      {
+        id: 'prod-2',
+        name: 'Crispy Chicken Tower (Démo)',
+        category: 'Burgers',
+        price: 4000,
+        oldPrice: 4800,
+        promoBadge: '-15% Promo',
+        isPromo: true,
+        isBestseller: true,
+        available: true,
+        description: 'Filet de poulet croustillant mariné aux épices, galette de pomme de terre dorée, cheddar et sauce poivre crémeuse.',
+        image: 'https://images.unsplash.com/photo-1615297928064-24977384d0da?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['size_burger', 'supplements_burger', 'sauces']
+      },
+      {
+        id: 'prod-3',
+        name: 'Classic BBQ Bacon Burger (Démo)',
+        category: 'Burgers',
+        price: 5000,
+        oldPrice: null,
+        promoBadge: null,
+        isPromo: false,
+        isBestseller: false,
+        available: true,
+        description: 'Steak épais grillé à la flamme, bacon de bœuf croustillant, oignons frits, cheddar affiné et sauce barbecue fumée.',
+        image: 'https://images.unsplash.com/photo-1553979459-d2229ba7433b?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['size_burger', 'supplements_burger', 'sauces']
+      },
+      {
+        id: 'prod-4',
+        name: 'Bucket Poulet Croustillant 8 Pièces (Démo)',
+        category: 'Poulet',
+        price: 7500,
+        oldPrice: 9000,
+        promoBadge: 'Offre Spéciale',
+        isPromo: true,
+        isBestseller: true,
+        available: true,
+        description: '8 morceaux de poulet frit extra-croustillant préparés à la minute, accompagnés de deux sauces au choix.',
+        image: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['sauces', 'sides_optional']
+      },
+      {
+        id: 'prod-5',
+        name: 'Tenders Croustillants x5 (Démo)',
+        category: 'Poulet',
+        price: 3500,
+        oldPrice: null,
+        promoBadge: null,
+        isPromo: false,
+        isBestseller: false,
+        available: true,
+        description: 'Cinq aiguillettes de filet de poulet panées maison, tendres à l’intérieur et dorées à l’extérieur.',
+        image: 'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['sauces']
+      },
+      {
+        id: 'prod-6',
+        name: 'Menu Duo American Box (Démo)',
+        category: 'Menus & Combos',
+        price: 8500,
+        oldPrice: 10000,
+        promoBadge: 'Combo Éco',
+        isPromo: true,
+        isBestseller: true,
+        available: true,
+        description: '2 Burgers au choix + 2 Portions de frites croustillantes + 2 Boissons 33cl fraîchement servies.',
+        image: 'https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['combo_burger_choice', 'sides_required', 'drinks_required', 'sauces']
+      },
+      {
+        id: 'prod-7',
+        name: 'Menu XL King Smash (Démo)',
+        category: 'Menus & Combos',
+        price: 6000,
+        oldPrice: null,
+        promoBadge: 'Best-Seller',
+        isPromo: false,
+        isBestseller: true,
+        available: true,
+        description: 'Double Smash Cheese + Grande frite dorée + Boisson fraîche 50cl au choix.',
+        image: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['supplements_burger', 'sides_required', 'drinks_required', 'sauces']
+      },
+      {
+        id: 'prod-8',
+        name: 'Wrap Crispy Ranch (Démo)',
+        category: 'Sandwichs',
+        price: 3200,
+        oldPrice: null,
+        promoBadge: null,
+        isPromo: false,
+        isBestseller: false,
+        available: true,
+        description: 'Tortilla grillée garnie de tenders croustillants, salade croquante, tomates fraîches, cheddar et sauce ranch.',
+        image: 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['supplements_burger', 'sauces']
+      },
+      {
+        id: 'prod-9',
+        name: 'Mozzarella Sticks x6 (Démo)',
+        category: 'Snacks',
+        price: 2500,
+        oldPrice: null,
+        promoBadge: null,
+        isPromo: false,
+        isBestseller: false,
+        available: true,
+        description: 'Bâtonnets de mozzarella fondante enrobés d’une panure dorée aux herbes.',
+        image: 'https://images.unsplash.com/photo-1548340748-6d2b7d7da280?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['sauces']
+      },
+      {
+        id: 'prod-10',
+        name: 'Frites Croustillantes Cheddar & Bacon (Démo)',
+        category: 'Accompagnements',
+        price: 2200,
+        oldPrice: null,
+        promoBadge: null,
+        isPromo: false,
+        isBestseller: false,
+        available: true,
+        description: 'Portion généreuse de frites dorées nappées de sauce cheddar chaude et éclats de bacon grillé.',
+        image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['sauces']
+      },
+      {
+        id: 'prod-11',
+        name: 'Soda Frais 33cl (Démo)',
+        category: 'Boissons',
+        price: 1000,
+        oldPrice: null,
+        promoBadge: null,
+        isPromo: false,
+        isBestseller: false,
+        available: true,
+        description: 'Boisson gazeuse servie bien fraîche au choix (Cola, Citron-Lime, Orange).',
+        image: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=900&q=80',
+        optionGroups: ['drinks_required']
+      },
+      {
+        id: 'prod-12',
+        name: 'Sundae Caramel & Cacahuètes (Démo)',
+        category: 'Desserts',
+        price: 1800,
+        oldPrice: null,
+        promoBadge: null,
+        isPromo: false,
+        isBestseller: false,
+        available: false, // Exemple produit temporairement indisponible
+        description: 'Crème glacée onctueuse à la vanille nappée de caramel beurre salé et éclats de cacahuètes grillées.',
+        image: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=900&q=80',
+        optionGroups: []
+      }
+    ];
+
+    // Groupes d'options dynamiques selon le type de produit
+    const OPTION_DEFINITIONS = {
+      size_burger: {
+        title: 'Format',
+        type: 'single',
+        required: true,
+        choices: [
+          { label: 'Burger Seul', extra: 0 },
+          { label: 'En Menu (+ Frites & Boisson 33cl)', extra: 1500 },
+          { label: 'En Menu Maxi (+ Grande Frite & Boisson 50cl)', extra: 2200 }
+        ]
+      },
+      combo_burger_choice: {
+        title: 'Choix des Burgers du Combo',
+        type: 'single',
+        required: true,
+        choices: [
+          { label: '2× Double Smash Cheese', extra: 0 },
+          { label: '1× Double Smash + 1× Crispy Chicken', extra: 0 },
+          { label: '2× Crispy Chicken Tower', extra: 0 }
+        ]
+      },
+      supplements_burger: {
+        title: 'Suppléments Gourmands (Optionnel)',
+        type: 'multi',
+        required: false,
+        choices: [
+          { label: 'Supplément Cheddar Fondant', extra: 500 },
+          { label: 'Supplément Steak Smash', extra: 1200 },
+          { label: 'Supplément Bacon Croustillant', extra: 700 }
+        ]
+      },
+      sides_required: {
+        title: 'Choix de l’Accompagnement',
+        type: 'single',
+        required: true,
+        choices: [
+          { label: 'Frites Croustillantes Classiques', extra: 0 },
+          { label: 'Potatoes Épicées', extra: 0 },
+          { label: 'Frites Cheddar & Bacon', extra: 600 }
+        ]
+      },
+      sides_optional: {
+        title: 'Ajouter un Accompagnement (Optionnel)',
+        type: 'single',
+        required: false,
+        choices: [
+          { label: 'Sans accompagnement', extra: 0 },
+          { label: 'Grande Portion de Frites', extra: 1200 }
+        ]
+      },
+      drinks_required: {
+        title: 'Choix de la Boisson',
+        type: 'single',
+        required: true,
+        choices: [
+          { label: 'Cola Classique', extra: 0 },
+          { label: 'Cola Sans Sucre', extra: 0 },
+          { label: 'Citron-Lime', extra: 0 },
+          { label: 'Jus d’Orange Frais', extra: 300 }
+        ]
+      },
+      sauces: {
+        title: 'Choix de Sauce',
+        type: 'single',
+        required: false,
+        choices: [
+          { label: 'Sauce Maison American', extra: 0 },
+          { label: 'Sauce Barbecue Fumée', extra: 0 },
+          { label: 'Sauce Algérienne', extra: 0 },
+          { label: 'Sauce Poivre Crémeuse', extra: 0 }
+        ]
+      }
+    };
+
+    const ORDER_STATUS_STEPS = [
+      { key: 'recue', label: 'Commande reçue', desc: 'Votre commande est enregistrée dans notre système.' },
+      { key: 'acceptee', label: 'Commande acceptée', desc: 'Le restaurant a validé votre commande.' },
+      { key: 'preparation', label: 'En préparation', desc: 'Nos cuisiniers préparent votre commande à la minute.' },
+      { key: 'prete', label: 'Prête à être récupérée', desc: 'Votre commande vous attend chaude au comptoir retrait !' },
+      { key: 'recuperee', label: 'Récupérée', desc: 'Commande remise au client. Bon appétit !' }
+    ];
+
+    const INITIAL_ORDERS = [
+      {
+        id: 'AB-2026-104',
+        customerFirstName: 'Ibrahima',
+        customerLastName: 'Ndiaye',
+        phone: '+221 77 412 88 10',
+        email: 'ibrahima.ndiaye@exemple.sn',
+        createdAt: '14/12/2026 à 18:05',
+        paymentMethod: 'wave',
+        paymentStatus: 'Payé (Wave)',
+        status: 'preparation',
+        total: 10500,
+        items: [
+          { name: 'Menu Duo American Box (Démo)', qty: 1, unitPrice: 8500, options: ['1× Double Smash + 1× Crispy Chicken', 'Frites Croustillantes Classiques', 'Cola Classique'] },
+          { name: 'Frites Croustillantes Cheddar & Bacon (Démo)', qty: 1, unitPrice: 2000, options: ['Sauce Maison American'] }
+        ],
+        history: [
+          { status: 'Commande reçue', time: '18:05' },
+          { status: 'Commande acceptée', time: '18:06' },
+          { status: 'En préparation', time: '18:09' }
+        ]
+      },
+      {
+        id: 'AB-2026-103',
+        customerFirstName: 'Aminata',
+        customerLastName: 'Fall',
+        phone: '+221 76 589 21 44',
+        email: '',
+        createdAt: '14/12/2026 à 17:48',
+        paymentMethod: 'onsite',
+        paymentStatus: 'À régler sur place',
+        status: 'prete',
+        total: 6000,
+        items: [
+          { name: 'Double Smash Cheese (Démo)', qty: 1, unitPrice: 6000, options: ['En Menu (+ Frites & Boisson 33cl)', 'Sauce Maison American'] }
+        ],
+        history: [
+          { status: 'Commande reçue', time: '17:48' },
+          { status: 'Commande acceptée', time: '17:49' },
+          { status: 'En préparation', time: '17:52' },
+          { status: 'Prête à être récupérée', time: '18:02' }
+        ]
+      },
+      {
+        id: 'AB-2026-105',
+        customerFirstName: 'Ousmane',
+        customerLastName: 'Sow',
+        phone: '+221 78 301 55 90',
+        email: 'ousmane.sow@exemple.sn',
+        createdAt: '14/12/2026 à 18:18',
+        paymentMethod: 'wave',
+        paymentStatus: 'Payé (Wave)',
+        status: 'recue',
+        total: 7500,
+        items: [
+          { name: 'Bucket Poulet Croustillant 8 Pièces (Démo)', qty: 1, unitPrice: 7500, options: ['Sauce Barbecue Fumée'] }
+        ],
+        history: [
+          { status: 'Commande reçue', time: '18:18' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. ÉTAT GLOBAL SYNCHRONISÉ (LOCALSTORAGE)
+    // =========================================================================
+    const appState = {
+      mode: 'client', // 'client' | 'admin'
+      clientPage: 'home', // 'home' | 'menu' | 'cart' | 'checkout' | 'wave' | 'confirmation' | 'tracking' | 'offers' | 'about' | 'contact' | 'faq'
+      adminAuthenticated: false,
+      adminPage: 'dashboard', // 'dashboard' | 'orders' | 'products' | 'categories' | 'settings'
+      settings: JSON.parse(localStorage.getItem('ab_settings')) || { ...DEFAULT_SETTINGS },
+      categories: JSON.parse(localStorage.getItem('ab_categories')) || [...DEFAULT_CATEGORIES],
+      products: JSON.parse(localStorage.getItem('ab_products')) || [...DEFAULT_PRODUCTS],
+      orders: JSON.parse(localStorage.getItem('ab_orders')) || [...INITIAL_ORDERS],
+      cart: JSON.parse(localStorage.getItem('ab_cart')) || [],
+      menuFilter: {
+        category: 'Tout',
+        search: '',
+        onlyPromo: false
+      },
+      modalProduct: null,
+      modalSelections: {},
+      modalQty: 1,
+      checkoutForm: {
+        lastName: '',
+        firstName: '',
+        phone: '',
+        email: '',
+        paymentMethod: 'wave' // 'wave' | 'onsite'
+      },
+      pendingWaveOrder: null,
+      waveState: 'pending', // 'pending' | 'success' | 'failed' | 'cancelled'
+      lastConfirmedOrder: null,
+      trackingSearchId: 'AB-2026-104',
+      trackingSearchPhone: '',
+      openFaqIdx: 0,
+      adminOrderFilter: 'all',
+      adminShowPassword: false
+    };
+
+    function persistAll() {
+      localStorage.setItem('ab_settings', JSON.stringify(appState.settings));
+      localStorage.setItem('ab_categories', JSON.stringify(appState.categories));
+      localStorage.setItem('ab_products', JSON.stringify(appState.products));
+      localStorage.setItem('ab_orders', JSON.stringify(appState.orders));
+      localStorage.setItem('ab_cart', JSON.stringify(appState.cart));
+    }
+
+    // =========================================================================
+    // 3. NAVIGATION & RENDU PRINCIPAL
+    // =========================================================================
+    function goClient(page, params = {}) {
+      appState.mode = 'client';
+      appState.clientPage = page;
+
+      if (page === 'menu') {
+        appState.menuFilter.category = params.category || 'Tout';
+        appState.menuFilter.onlyPromo = Boolean(params.onlyPromo);
+        appState.menuFilter.search = '';
+      }
+      if (page === 'tracking' && params.orderId) {
+        appState.trackingSearchId = params.orderId;
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    function goAdmin(page = 'dashboard') {
+      appState.mode = 'admin';
+      appState.adminPage = page;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      render();
+    }
+
+    function render() {
+      const shell = document.getElementById('app-shell');
+      if (!shell) return;
+
+      if (appState.mode === 'admin') {
+        shell.innerHTML = renderAdminShell();
+      } else {
+        shell.innerHTML = renderClientShell();
+      }
+      updateCartCounters();
+    }
+
+    function updateCartCounters() {
+      const totalItems = appState.cart.reduce((s, item) => s + item.qty, 0);
+      document.querySelectorAll('.js-cart-count').forEach(el => {
+        el.textContent = totalItems;
+      });
+      const drawerBadge = document.getElementById('drawer-cart-badge');
+      if (drawerBadge) drawerBadge.textContent = totalItems;
+    }
+
+    // =========================================================================
+    // 4. COQUE CLIENT (HEADER FIXE, CONTENU, FOOTER, BARRE MOBILE)
+    // =========================================================================
+    function renderClientShell() {
+      const newOrdersCount = appState.orders.filter(o => o.status === 'recue').length;
+      const p = appState.clientPage;
+
+      let pageHTML = '';
+      switch (p) {
+        case 'home': pageHTML = renderClientHome(); break;
+        case 'menu': pageHTML = renderClientMenu(); break;
+        case 'cart': pageHTML = renderClientCartPage(); break;
+        case 'checkout': pageHTML = renderClientCheckout(); break;
+        case 'wave': pageHTML = renderClientWavePayment(); break;
+        case 'confirmation': pageHTML = renderClientConfirmation(); break;
+        case 'tracking': pageHTML = renderClientTracking(); break;
+        case 'offers': pageHTML = renderClientOffers(); break;
+        case 'about': pageHTML = renderClientAbout(); break;
+        case 'contact': pageHTML = renderClientContact(); break;
+        case 'faq': pageHTML = renderClientFaq(); break;
+        default: pageHTML = renderClientHome();
+      }
+
+      return `
+        <!-- BANDEAU SUPÉRIEUR RETRAIT UNIQUEMENT -->
+        <div class="bg-brandBlack text-brandWhite text-xs py-2 px-4">
+          <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="inline-block w-2 h-2 rounded-full bg-brandYellow"></span>
+              <span class="font-medium tracking-wide">COMMANDE EN LIGNE — RETRAIT UNIQUEMENT AU RESTAURANT (AUCUNE LIVRAISON)</span>
+            </div>
+            <button onclick="goAdmin('dashboard')" class="hidden sm:inline-flex items-center space-x-1.5 text-brandYellow hover:underline font-semibold">
+              <span>Espace Admin</span>
+              ${newOrdersCount > 0 ? `<span class="px-1.5 py-0.2 bg-brandRed text-brandWhite text-[10px] rounded-full">${newOrdersCount}</span>` : ''}
+            </button>
+          </div>
+        </div>
+
+        <!-- HEADER PRINCIPAL FIXE -->
+        <header class="sticky top-0 z-40 bg-brandWhite border-b border-gray-200 shadow-sm">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
+            
+            <!-- LOGO AMERICAN BURGER -->
+            <button onclick="goClient('home')" class="flex items-center space-x-2.5 text-left focus:outline-none">
+              <div class="w-10 h-10 rounded-lg bg-brandRed flex items-center justify-center text-brandWhite font-display font-bold text-xl tracking-tighter shadow-sm">
+                AB
+              </div>
+              <div>
+                <span class="font-display text-xl sm:text-2xl font-bold tracking-tight text-brandBlack block leading-none">${appState.settings.restaurantName}</span>
+                <span class="text-[10px] uppercase tracking-[0.18em] text-brandRed font-bold block mt-0.5">Click & Collect</span>
+              </div>
+            </button>
+
+            <!-- NAVIGATION DESKTOP -->
+            <nav class="hidden lg:flex items-center space-x-7 text-sm font-semibold">
+              ${[
+                { id: 'home', label: 'Accueil' },
+                { id: 'menu', label: 'Notre menu' },
+                { id: 'offers', label: 'Nos offres' },
+                { id: 'tracking', label: 'Suivi commande' },
+                { id: 'about', label: 'À propos' },
+                { id: 'contact', label: 'Contact' }
+              ].map(link => `
+                <button onclick="goClient('${link.id}')" class="py-1 transition-colors ${p === link.id ? 'text-brandRed border-b-2 border-brandRed' : 'text-brandBlack hover:text-brandRed'}">
+                  ${link.label}
+                </button>
+              `).join('')}
+            </nav>
+
+            <!-- ACTIONS DROITE : PANIER & BOUTON COMMANDER -->
+            <div class="flex items-center space-x-2.5 sm:space-x-4">
+              <button onclick="goAdmin('dashboard')" class="sm:hidden px-2.5 py-1.5 rounded bg-brandGray text-brandBlack text-[11px] font-bold">
+                Admin
+              </button>
+
+              <button onclick="toggleCartDrawer(true)" aria-label="Ouvrir le panier" class="relative p-2.5 rounded-lg bg-brandGray hover:bg-gray-200 text-brandBlack transition-colors flex items-center space-x-1.5">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                </svg>
+                <span class="js-cart-count px-1.5 py-0.5 bg-brandRed text-brandWhite text-xs font-bold rounded-full">0</span>
+              </button>
+
+              <button onclick="goClient('menu')" class="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-sm sm:text-base uppercase tracking-wider font-bold shadow-sm transition-colors">
+                Commander
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- CONTENU DE LA PAGE ACTIVE -->
+        <main class="min-h-[75vh] animate-view">
+          ${pageHTML}
+        </main>
+
+        <!-- FOOTER COMPLET -->
+        <footer class="bg-brandBlack text-brandWhite pt-16 pb-24 lg:pb-12 mt-16">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-white/15">
+              
+              <div class="space-y-4">
+                <div class="flex items-center space-x-2.5">
+                  <div class="w-9 h-9 rounded-lg bg-brandRed flex items-center justify-center font-display font-bold text-lg">AB</div>
+                  <span class="font-display text-2xl font-bold tracking-tight">${appState.settings.restaurantName}</span>
+                </div>
+                <p class="text-sm text-gray-300 leading-relaxed">
+                  Burgers généreux, poulet croustillant et menus gourmands préparés à la commande. Retrait rapide directement au restaurant.
+                </p>
+                <div class="inline-flex items-center space-x-2 px-3 py-1.5 rounded bg-white/10 text-brandYellow text-xs font-semibold">
+                  <span>Retrait sur place uniquement</span>
+                </div>
+              </div>
+
+              <div class="space-y-3">
+                <h4 class="font-display text-lg uppercase tracking-wider text-brandYellow">Navigation</h4>
+                <ul class="space-y-2 text-sm text-gray-300">
+                  <li><button onclick="goClient('home')" class="hover:text-brandWhite">Accueil</button></li>
+                  <li><button onclick="goClient('menu')" class="hover:text-brandWhite">Notre menu complet</button></li>
+                  <li><button onclick="goClient('offers')" class="hover:text-brandWhite">Nos offres & Combos</button></li>
+                  <li><button onclick="goClient('tracking')" class="hover:text-brandWhite">Suivre ma commande</button></li>
+                  <li><button onclick="goClient('faq')" class="hover:text-brandWhite">Questions fréquentes (FAQ)</button></li>
+                </ul>
+              </div>
+
+              <div class="space-y-3">
+                <h4 class="font-display text-lg uppercase tracking-wider text-brandYellow">Informations & Retrait</h4>
+                <ul class="space-y-2 text-sm text-gray-300">
+                  <li><strong class="text-brandWhite">Adresse :</strong> ${appState.settings.address}</li>
+                  <li><strong class="text-brandWhite">Horaires :</strong> ${appState.settings.hours}</li>
+                  <li><strong class="text-brandWhite">Téléphone :</strong> ${appState.settings.phone}</li>
+                  <li><strong class="text-brandWhite">WhatsApp :</strong> ${appState.settings.whatsapp}</li>
+                </ul>
+              </div>
+
+              <div class="space-y-4">
+                <h4 class="font-display text-lg uppercase tracking-wider text-brandYellow">Modes de Paiement</h4>
+                <p class="text-xs text-gray-300">Commandez sans création de compte et réglez selon votre préférence :</p>
+                <div class="flex flex-wrap gap-2">
+                  <span class="px-3 py-1.5 rounded bg-waveBlue text-brandBlack text-xs font-bold">Wave Mobile</span>
+                  <span class="px-3 py-1.5 rounded bg-brandWhite text-brandBlack text-xs font-bold">Paiement sur place</span>
+                </div>
+                <div class="pt-2">
+                  <button onclick="goAdmin('dashboard')" class="text-xs text-gray-400 hover:text-brandYellow underline underline-offset-4">
+                    Accéder à l'Espace Administrateur &rarr;
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-400">
+              <p>&copy; 2026 ${appState.settings.restaurantName}. Plateforme de commande en ligne — Retrait sur place.</p>
+              <div class="flex space-x-6">
+                <button onclick="goClient('about')" class="hover:text-brandWhite">À propos</button>
+                <button onclick="goClient('contact')" class="hover:text-brandWhite">Contact</button>
+                <button onclick="goClient('faq')" class="hover:text-brandWhite">FAQ</button>
+              </div>
+            </div>
+          </div>
+        </footer>
+
+        <!-- BARRE DE NAVIGATION INFÉRIEURE FIXE SUR MOBILE -->
+        <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-brandWhite border-t border-gray-200 grid grid-cols-5 h-16 shadow-lg">
+          ${[
+            { id: 'home', label: 'Accueil', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+            { id: 'menu', label: 'Menu', icon: 'M4 6h16M4 12h16M4 18h16' },
+            { id: 'cart', label: 'Panier', icon: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z', badge: true },
+            { id: 'tracking', label: 'Suivi', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2' },
+            { id: 'contact', label: 'Contact', icon: 'M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z' }
+          ].map(item => `
+            <button onclick="goClient('${item.id}')" class="relative flex flex-col items-center justify-center space-y-1 text-[11px] font-semibold ${p === item.id ? 'text-brandRed' : 'text-brandBlack'}">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="${item.icon}"/>
+              </svg>
+              <span>${item.label}</span>
+              ${item.badge ? `<span class="js-cart-count absolute top-1.5 right-4 px-1.5 py-0.2 bg-brandRed text-brandWhite text-[9px] font-bold rounded-full">0</span>` : ''}
+            </button>
+          `).join('')}
+        </nav>
+      `;
+    }
+
+    // =========================================================================
+    // 5. COMPOSANT CARTE PRODUIT RÉUTILISABLE
+    // =========================================================================
+    function renderProductCard(prod) {
+      return `
+        <article class="bg-brandWhite border border-gray-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col group">
+          <div onclick="openProductModal('${prod.id}')" class="relative aspect-[4/3] bg-brandGray overflow-hidden cursor-pointer">
+            <img src="${prod.image}" alt="${prod.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${!prod.available ? 'grayscale opacity-60' : ''}" loading="lazy" />
+            
+            <!-- Badges Promo & Disponibilité -->
+            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+              ${prod.promoBadge ? `<span class="px-2.5 py-1 rounded bg-brandYellow text-brandBlack text-xs font-extrabold uppercase tracking-wide shadow-sm">${prod.promoBadge}</span>` : ''}
+            </div>
+            <div class="absolute top-3 right-3">
+              ${prod.available
+                ? `<span class="px-2.5 py-1 rounded-full bg-brandWhite/95 text-emerald-700 text-[11px] font-bold shadow-sm">● Disponible</span>`
+                : `<span class="px-2.5 py-1 rounded-full bg-brandBlack text-brandWhite text-[11px] font-bold">Indisponible</span>`
+              }
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-brandRed mb-1">${prod.category}</div>
+              <h3 onclick="openProductModal('${prod.id}')" class="font-display text-xl font-bold text-brandBlack hover:text-brandRed cursor-pointer leading-snug">
+                ${prod.name}
+              </h3>
+              <p class="text-xs text-gray-600 mt-1.5 line-clamp-2 leading-relaxed">${prod.description}</p>
+            </div>
+
+            <div class="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+              <div>
+                ${prod.oldPrice ? `<span class="text-xs text-gray-400 line-through block">${formatFCFA(prod.oldPrice)}</span>` : ''}
+                <span class="font-display text-xl font-bold text-brandBlack">${formatFCFA(prod.price)}</span>
+              </div>
+
+              ${prod.available ? `
+                <button onclick="openProductModal('${prod.id}')" class="px-4 py-2.5 rounded-lg bg-brandRed hover:bg-brandRedDark text-brandWhite text-xs font-bold uppercase tracking-wider transition-colors">
+                  Ajouter
+                </button>
+              ` : `
+                <button disabled class="px-4 py-2.5 rounded-lg bg-gray-200 text-gray-500 text-xs font-bold uppercase tracking-wider cursor-not-allowed">
+                  Épuisé
+                </button>
+              `}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    // =========================================================================
+    // 6. PAGE 1 — ACCUEIL (8 SECTIONS VARIÉES)
+    // =========================================================================
+    function renderClientHome() {
+      const sortedCategories = [...appState.categories].sort((a, b) => a.order - b.order);
+      const bestSellers = appState.products.filter(p => p.isBestseller).slice(0, 4);
+      const combos = appState.products.filter(p => p.category === 'Menus & Combos').slice(0, 3);
+      const promos = appState.products.filter(p => p.isPromo).slice(0, 3);
+
+      return `
+        <!-- HERO SECTION IMMERSIVE -->
+        <section class="relative bg-brandBlack text-brandWhite overflow-hidden">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div class="lg:col-span-6 space-y-6 z-10">
+              <div class="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-brandYellow text-brandBlack text-xs font-extrabold uppercase tracking-wider">
+                <span>⚡ Commande Express · Retrait sur Place</span>
+              </div>
+              <h1 class="font-display text-5xl sm:text-6xl lg:text-7xl font-bold uppercase leading-[1.02]">
+                LE GOÛT QUI FAIT LA <span class="text-brandYellow">DIFFÉRENCE.</span>
+              </h1>
+              <p class="text-base sm:text-lg text-gray-200 max-w-xl leading-relaxed">
+                Des burgers généreux, du poulet croustillant et des menus préparés pour satisfaire toutes vos envies. Commandez en ligne sans compte et récupérez votre commande chaude au comptoir.
+              </p>
+              <div class="pt-2 flex flex-wrap gap-4">
+                <button onclick="goClient('menu')" class="px-8 py-4 rounded-lg bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-lg uppercase tracking-wider font-bold shadow-lg transition-transform active:scale-95">
+                  COMMANDER MAINTENANT
+                </button>
+                <button onclick="goClient('menu')" class="px-8 py-4 rounded-lg border-2 border-brandWhite text-brandWhite hover:bg-brandWhite hover:text-brandBlack font-display text-lg uppercase tracking-wider font-bold transition-colors">
+                  DÉCOUVRIR LE MENU
+                </button>
+              </div>
+              <div class="pt-2 flex flex-wrap items-center gap-6 text-xs text-gray-300 font-medium">
+                <span>✓ Sans création de compte</span>
+                <span>✓ Paiement Wave ou sur place</span>
+                <span>✓ Préparation à la minute</span>
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 relative">
+              <div class="relative rounded-2xl overflow-hidden border-4 border-brandYellow/90 shadow-2xl aspect-[4/3]">
+                <img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1200&q=85" alt="Burger gourmand American Burger" class="w-full h-full object-cover" />
+                <div class="absolute bottom-4 left-4 right-4 bg-brandBlack/90 backdrop-blur-sm text-brandWhite p-4 rounded-xl flex items-center justify-between border border-white/15">
+                  <div>
+                    <span class="text-[11px] uppercase tracking-wider text-brandYellow font-bold block">Spécialité Maison</span>
+                    <span class="font-display text-lg font-bold">Double Smash Cheese & Cheddar Fondant</span>
+                  </div>
+                  <span class="px-3 py-1.5 rounded-lg bg-brandRed font-display font-bold text-base">4 500 FCFA</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 1 : NOS CATÉGORIES POPULAIRES (FOND BLANC) -->
+        <section class="py-16 sm:py-20 bg-brandWhite">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+              <div>
+                <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Explorez la Carte</span>
+                <h2 class="font-display text-3xl sm:text-5xl font-bold uppercase mt-1">Nos Catégories Populaires</h2>
+              </div>
+              <button onclick="goClient('menu')" class="text-sm font-bold text-brandRed hover:underline">Voir tout le catalogue &rarr;</button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
+              ${sortedCategories.map(cat => `
+                <div onclick="goClient('menu', { category: '${cat.name}' })" class="group cursor-pointer rounded-xl overflow-hidden border border-gray-200 bg-brandGray hover:border-brandRed transition-all">
+                  <div class="aspect-[16/10] overflow-hidden relative">
+                    <img src="${cat.image}" alt="${cat.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-brandBlack/70 via-transparent to-transparent"></div>
+                    <span class="absolute bottom-2.5 left-3 text-xl">${cat.icon}</span>
+                  </div>
+                  <div class="p-3.5 flex items-center justify-between bg-brandWhite">
+                    <span class="font-display text-lg font-bold uppercase group-hover:text-brandRed transition-colors">${cat.name}</span>
+                    <span class="text-brandRed font-bold">&rarr;</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2 : NOS MEILLEURES VENTES (FOND GRIS CLAIR) -->
+        <section class="py-16 sm:py-20 bg-brandGray">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+              <div>
+                <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Les Favoris des Clients</span>
+                <h2 class="font-display text-3xl sm:text-5xl font-bold uppercase mt-1">Nos Meilleures Ventes</h2>
+              </div>
+              <button onclick="goClient('menu')" class="px-5 py-2.5 rounded-lg bg-brandBlack text-brandWhite text-xs font-bold uppercase tracking-wider hover:bg-brandRed transition-colors">
+                Tout le menu
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              ${bestSellers.map(renderProductCard).join('')}
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 3 : NOS MENUS ET COMBOS (FOND BLANC) -->
+        <section class="py-16 sm:py-20 bg-brandWhite">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-10 gap-4">
+              <div>
+                <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Formules Complètes</span>
+                <h2 class="font-display text-3xl sm:text-5xl font-bold uppercase mt-1">Nos Menus et Combos</h2>
+              </div>
+              <button onclick="goClient('menu', { category: 'Menus & Combos' })" class="text-sm font-bold text-brandRed hover:underline">Voir tous les combos &rarr;</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+              ${combos.map(renderProductCard).join('')}
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 4 : NOS OFFRES PROMOTIONNELLES (FOND ROUGE #D71920) -->
+        <section class="py-16 sm:py-20 bg-brandRed text-brandWhite">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+              <div>
+                <span class="inline-block px-3 py-1 rounded bg-brandYellow text-brandBlack text-xs font-extrabold uppercase tracking-wider mb-2">Bons Plans du Moment</span>
+                <h2 class="font-display text-3xl sm:text-5xl font-bold uppercase">Nos Offres Promotionnelles</h2>
+              </div>
+              <button onclick="goClient('offers')" class="px-6 py-3 rounded-lg bg-brandYellow text-brandBlack font-display text-base uppercase font-bold hover:bg-brandWhite transition-colors self-start md:self-auto">
+                Voir toutes les offres &rarr;
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-brandBlack">
+              ${promos.map(renderProductCard).join('')}
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 5 : POURQUOI CHOISIR AMERICAN BURGER ? (FOND GRIS CLAIR) -->
+        <section class="py-16 sm:py-20 bg-brandGray">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-2xl mx-auto mb-12">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Nos Engagements</span>
+              <h2 class="font-display text-3xl sm:text-5xl font-bold uppercase mt-1">Pourquoi Choisir American Burger ?</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              ${[
+                { icon: '🔥', title: 'Préparé à la Minute', desc: 'Chaque burger est saisi et assemblé dès validation de votre commande pour une fraîcheur maximale.' },
+                { icon: '⚡', title: 'Retrait Sans Attente', desc: 'Commandez en ligne, suivez l’avancement en direct et récupérez votre sac chaud au comptoir.' },
+                { icon: '📱', title: 'Wave ou Sur Place', desc: 'Payez instantanément par Wave Mobile ou réglez directement au restaurant lors du retrait.' },
+                { icon: '🔓', title: 'Sans Création de Compte', desc: 'Pas de mot de passe à retenir : renseignez simplement votre nom et numéro de téléphone.' }
+              ].map(item => `
+                <div class="bg-brandWhite p-6 rounded-xl border border-gray-200 space-y-3">
+                  <div class="w-12 h-12 rounded-lg bg-brandYellow/25 flex items-center justify-center text-2xl">${item.icon}</div>
+                  <h3 class="font-display text-xl font-bold uppercase">${item.title}</h3>
+                  <p class="text-sm text-gray-600 leading-relaxed">${item.desc}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 6 : PRÉSENTATION DU RESTAURANT (FOND BLANC) -->
+        <section class="py-16 sm:py-20 bg-brandWhite">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div class="lg:col-span-6">
+              <div class="rounded-2xl overflow-hidden shadow-lg aspect-[16/11]">
+                <img src="https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1200&q=85" alt="Cuisine American Burger" class="w-full h-full object-cover" loading="lazy" />
+              </div>
+            </div>
+            <div class="lg:col-span-6 space-y-5">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Notre Univers Culinaire</span>
+              <h2 class="font-display text-3xl sm:text-5xl font-bold uppercase leading-tight">La Générosité du Vrai Fast-Food Gourmand</h2>
+              <p class="text-base text-gray-600 leading-relaxed">
+                Chez <strong>${appState.settings.restaurantName}</strong>, nous mettons l’accent sur des recettes généreuses, des pains moelleux, du poulet croustillant mariné et des sauces savoureuses.
+              </p>
+              <p class="text-sm text-gray-600 leading-relaxed">
+                Notre service de commande en ligne a été pensé pour vous faire gagner du temps : composez votre menu depuis votre téléphone et venez le récupérer directement dans notre établissement unique.
+              </p>
+              <div class="pt-2">
+                <button onclick="goClient('about')" class="px-6 py-3 rounded-lg bg-brandBlack hover:bg-brandRed text-brandWhite text-xs font-bold uppercase tracking-wider transition-colors">
+                  En savoir plus sur nous
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 7 : INFORMATIONS PRATIQUES POUR LE RETRAIT (FOND GRIS CLAIR) -->
+        <section class="py-16 bg-brandGray border-t border-gray-200">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="bg-brandWhite rounded-2xl border-2 border-brandBlack p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div class="lg:col-span-8 space-y-4">
+                <span class="inline-block px-3 py-1 rounded bg-brandRed text-brandWhite text-xs font-bold uppercase tracking-wider">Retrait au Restaurant Uniquement</span>
+                <h2 class="font-display text-3xl sm:text-4xl font-bold uppercase">Informations Pratiques pour Récupérer Votre Commande</h2>
+                <p class="text-sm text-gray-600 leading-relaxed">${appState.settings.pickupInfo}</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-sm">
+                  <div class="p-3.5 rounded-lg bg-brandGray">
+                    <strong class="block text-xs uppercase text-brandRed mb-1">Adresse du Restaurant</strong>
+                    <span>${appState.settings.address}</span>
+                  </div>
+                  <div class="p-3.5 rounded-lg bg-brandGray">
+                    <strong class="block text-xs uppercase text-brandRed mb-1">Horaires d'Ouverture</strong>
+                    <span>${appState.settings.hours}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="lg:col-span-4 flex flex-col space-y-3">
+                <button onclick="goClient('menu')" class="w-full py-4 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-lg uppercase font-bold tracking-wider text-center">
+                  Commander pour Retrait
+                </button>
+                <button onclick="goClient('tracking')" class="w-full py-3.5 rounded-xl border-2 border-brandBlack text-brandBlack hover:bg-brandBlack hover:text-brandWhite font-display text-base uppercase font-bold tracking-wider text-center transition-colors">
+                  Suivre une Commande
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    // =========================================================================
+    // 7. PAGE 2 — MENU / CATALOGUE COMPLET
+    // =========================================================================
+    function renderClientMenu() {
+      const sortedCategories = [...appState.categories].sort((a, b) => a.order - b.order);
+      const f = appState.menuFilter;
+
+      let filtered = [...appState.products];
+      if (f.category !== 'Tout') {
+        filtered = filtered.filter(p => p.category === f.category);
+      }
+      if (f.onlyPromo) {
+        filtered = filtered.filter(p => p.isPromo);
+      }
+      if (f.search.trim() !== '') {
+        const q = f.search.toLowerCase();
+        filtered = filtered.filter(p =>
+          p.name.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q)
+        );
+      }
+
+      return `
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+            <div>
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Retrait sur place uniquement</span>
+              <h1 class="font-display text-4xl sm:text-6xl font-bold uppercase mt-1">Notre Menu</h1>
+            </div>
+
+            <!-- Recherche & Filtre Promo -->
+            <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+              <input 
+                type="text" 
+                value="${f.search}" 
+                oninput="updateMenuSearch(this.value)" 
+                placeholder="Rechercher un burger, poulet, menu..." 
+                class="px-4 py-2.5 rounded-lg border border-gray-300 text-sm w-full sm:w-72 focus:outline-none focus:border-brandRed"
+              />
+              <button 
+                onclick="toggleMenuPromoFilter()" 
+                class="px-4 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition-colors ${f.onlyPromo ? 'bg-brandYellow border-brandYellow text-brandBlack' : 'bg-brandWhite border-gray-300 text-brandBlack hover:border-brandBlack'}"
+              >
+                ★ Promotions uniquement
+              </button>
+            </div>
+          </div>
+
+          <!-- Onglets Catégories -->
+          <div class="flex items-center space-x-2 overflow-x-auto no-scrollbar pb-4 mb-8 border-b border-gray-200">
+            <button 
+              onclick="setMenuCategory('Tout')" 
+              class="px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${f.category === 'Tout' ? 'bg-brandRed text-brandWhite' : 'bg-brandGray text-brandBlack hover:bg-gray-200'}"
+            >
+              Tout (${appState.products.length})
+            </button>
+            ${sortedCategories.map(cat => {
+              const count = appState.products.filter(p => p.category === cat.name).length;
+              return `
+                <button 
+                  onclick="setMenuCategory('${cat.name}')" 
+                  class="px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${f.category === cat.name ? 'bg-brandRed text-brandWhite' : 'bg-brandGray text-brandBlack hover:bg-gray-200'}"
+                >
+                  ${cat.icon} ${cat.name} (${count})
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Grille Produits -->
+          ${filtered.length === 0 ? `
+            <div class="py-16 text-center bg-brandGray rounded-2xl p-6 space-y-4">
+              <p class="font-display text-2xl uppercase">Aucun produit trouvé</p>
+              <p class="text-sm text-gray-600">Essayez un autre mot-clé ou réinitialisez les filtres.</p>
+              <button onclick="resetMenuFilters()" class="px-6 py-3 rounded-lg bg-brandRed text-brandWhite text-xs font-bold uppercase">Réinitialiser</button>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              ${filtered.map(renderProductCard).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. PAGE 3 — MODALE DE PERSONNALISATION PRODUIT
+    // =========================================================================
+    function openProductModal(productId) {
+      const prod = appState.products.find(p => p.id === productId);
+      if (!prod) return;
+
+      appState.modalProduct = prod;
+      appState.modalQty = 1;
+      appState.modalSelections = {};
+
+      // Initialiser les choix par défaut pour chaque groupe d'options du produit
+      (prod.optionGroups || []).forEach(gKey => {
+        const group = OPTION_DEFINITIONS[gKey];
+        if (!group) return;
+        if (group.type === 'single') {
+          appState.modalSelections[gKey] = 0; // Premier choix sélectionné par défaut
+        } else {
+          appState.modalSelections[gKey] = [];
+        }
+      });
+
+      renderProductModalContent();
+      const modal = document.getElementById('product-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeProductModal() {
+      const modal = document.getElementById('product-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      appState.modalProduct = null;
+    }
+
+    function calculateModalUnitPrice() {
+      const prod = appState.modalProduct;
+      if (!prod) return 0;
+      let total = Number(prod.price);
+
+      (prod.optionGroups || []).forEach(gKey => {
+        const group = OPTION_DEFINITIONS[gKey];
+        if (!group) return;
+        const sel = appState.modalSelections[gKey];
+        if (group.type === 'single' && typeof sel === 'number' && group.choices[sel]) {
+          total += group.choices[sel].extra;
+        } else if (group.type === 'multi' && Array.isArray(sel)) {
+          sel.forEach(idx => {
+            if (group.choices[idx]) total += group.choices[idx].extra;
+          });
+        }
+      });
+      return total;
+    }
+
+    function renderProductModalContent() {
+      const prod = appState.modalProduct;
+      const container = document.getElementById('product-modal-content');
+      if (!prod || !container) return;
+
+      const unitPrice = calculateModalUnitPrice();
+      const lineTotal = unitPrice * appState.modalQty;
+
+      container.innerHTML = `
+        <div class="p-5 sm:p-8 space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+            <div class="sm:col-span-5 aspect-[4/3] rounded-xl overflow-hidden bg-brandGray">
+              <img src="${prod.image}" alt="${prod.name}" class="w-full h-full object-cover" />
+            </div>
+            <div class="sm:col-span-7 space-y-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-brandRed">${prod.category}</span>
+              <h2 class="font-display text-2xl sm:text-3xl font-bold uppercase">${prod.name}</h2>
+              <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">${prod.description}</p>
+              <p class="font-display text-xl font-bold text-brandBlack pt-1">Prix de base : ${formatFCFA(prod.price)}</p>
+            </div>
+          </div>
+
+          <!-- Options de personnalisation dynamiques -->
+          <div class="space-y-5 border-t border-gray-200 pt-5">
+            ${(prod.optionGroups || []).length === 0 ? `
+              <p class="text-xs text-gray-500 italic">Aucune personnalisation requise pour ce produit.</p>
+            ` : (prod.optionGroups || []).map(gKey => {
+              const group = OPTION_DEFINITIONS[gKey];
+              if (!group) return '';
+              return `
+                <div class="space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <h4 class="font-display text-base font-bold uppercase">${group.title}</h4>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded ${group.required ? 'bg-brandRed/10 text-brandRed' : 'bg-brandGray text-gray-600'}">
+                      ${group.required ? 'Requis' : 'Optionnel'}
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${group.choices.map((ch, idx) => {
+                      const isSelected = group.type === 'single'
+                        ? appState.modalSelections[gKey] === idx
+                        : (appState.modalSelections[gKey] || []).includes(idx);
+                      return `
+                        <button 
+                          type="button" 
+                          onclick="toggleModalOption('${gKey}', ${idx})" 
+                          class="p-3 rounded-lg border text-left text-xs flex items-center justify-between transition-all ${isSelected ? 'border-brandRed bg-brandRed/5 font-bold text-brandBlack' : 'border-gray-200 hover:border-gray-400'}"
+                        >
+                          <span>${ch.label}</span>
+                          <span class="text-brandRed font-bold ml-2">${ch.extra > 0 ? '+' + formatFCFA(ch.extra) : 'Inclus'}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Quantité & Bouton Ajouter au Panier -->
+          <div class="pt-5 border-t border-gray-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            <div class="flex items-center justify-between sm:justify-start space-x-4 bg-brandGray px-4 py-2.5 rounded-xl">
+              <span class="text-xs font-bold uppercase">Quantité</span>
+              <div class="flex items-center space-x-3">
+                <button type="button" onclick="changeModalQty(-1)" class="w-8 h-8 rounded-lg bg-brandWhite font-bold text-lg shadow-sm hover:bg-brandBlack hover:text-brandWhite transition-colors">&minus;</button>
+                <span class="font-display text-xl font-bold w-6 text-center">${appState.modalQty}</span>
+                <button type="button" onclick="changeModalQty(1)" class="w-8 h-8 rounded-lg bg-brandWhite font-bold text-lg shadow-sm hover:bg-brandBlack hover:text-brandWhite transition-colors">&plus;</button>
+              </div>
+            </div>
+
+            <button 
+              type="button" 
+              onclick="confirmAddModalToCart()" 
+              ${!prod.available ? 'disabled' : ''}
+              class="flex-1 py-4 px-6 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-lg uppercase font-bold tracking-wider shadow-md transition-colors disabled:bg-gray-300"
+            >
+              Ajouter au panier — ${formatFCFA(lineTotal)}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleModalOption(gKey, idx) {
+      const group = OPTION_DEFINITIONS[gKey];
+      if (!group) return;
+      if (group.type === 'single') {
+        appState.modalSelections[gKey] = idx;
+      } else {
+        const arr = appState.modalSelections[gKey] || [];
+        const pos = arr.indexOf(idx);
+        if (pos > -1) arr.splice(pos, 1);
+        else arr.push(idx);
+        appState.modalSelections[gKey] = arr;
+      }
+      renderProductModalContent();
+    }
+
+    function changeModalQty(delta) {
+      appState.modalQty = Math.max(1, appState.modalQty + delta);
+      renderProductModalContent();
+    }
+
+    function confirmAddModalToCart() {
+      const prod = appState.modalProduct;
+      if (!prod) return;
+
+      const selectedLabels = [];
+      (prod.optionGroups || []).forEach(gKey => {
+        const group = OPTION_DEFINITIONS[gKey];
+        if (!group) return;
+        const sel = appState.modalSelections[gKey];
+        if (group.type === 'single' && typeof sel === 'number' && group.choices[sel]) {
+          if (group.choices[sel].label !== 'Sans accompagnement') {
+            selectedLabels.push(group.choices[sel].label);
+          }
+        } else if (group.type === 'multi' && Array.isArray(sel)) {
+          sel.forEach(idx => {
+            if (group.choices[idx]) selectedLabels.push(group.choices[idx].label);
+          });
+        }
+      });
+
+      const unitPrice = calculateModalUnitPrice();
+      const optSignature = selectedLabels.join(' | ');
+      const existing = appState.cart.find(c => c.productId === prod.id && c.optSignature === optSignature);
+
+      if (existing) {
+        existing.qty += appState.modalQty;
+      } else {
+        appState.cart.push({
+          productId: prod.id,
+          name: prod.name,
+          image: prod.image,
+          unitPrice,
+          qty: appState.modalQty,
+          options: selectedLabels,
+          optSignature
+        });
+      }
+
+      persistAll();
+      closeProductModal();
+      updateCartCounters();
+      renderCartDrawer();
+      showToast(`✓ ${prod.name} ajouté au panier`);
+      toggleCartDrawer(true);
+    }
+
+    // =========================================================================
+    // 9. PAGE 4 — PANIER (TIROIR RAPIDE & PAGE DÉDIÉE)
+    // =========================================================================
+    function getCartSubtotal() {
+      return appState.cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
+    }
+
+    function toggleCartDrawer(open) {
+      const drawer = document.getElementById('cart-drawer');
+      const backdrop = document.getElementById('cart-drawer-backdrop');
+      if (!drawer || !backdrop) return;
+
+      if (open) {
+        renderCartDrawer();
+        backdrop.classList.remove('hidden');
+        requestAnimationFrame(() => drawer.classList.remove('translate-x-full'));
+      } else {
+        drawer.classList.add('translate-x-full');
+        setTimeout(() => backdrop.classList.add('hidden'), 280);
+      }
+    }
+
+    function renderCartDrawer() {
+      const body = document.getElementById('drawer-cart-body');
+      const footer = document.getElementById('drawer-cart-footer');
+      if (!body || !footer) return;
+
+      if (appState.cart.length === 0) {
+        body.innerHTML = `
+          <div class="py-16 text-center space-y-4">
+            <div class="text-4xl">🍔</div>
+            <h4 class="font-display text-2xl uppercase">Votre panier est vide</h4>
+            <p class="text-xs text-gray-500 max-w-xs mx-auto">Composez votre commande parmi nos burgers, poulets croustillants et menus.</p>
+            <button onclick="toggleCartDrawer(false); goClient('menu')" class="px-6 py-3 rounded-lg bg-brandRed text-brandWhite text-xs font-bold uppercase tracking-wider">
+              Découvrir le menu
+            </button>
+          </div>
+        `;
+        footer.innerHTML = '';
+        return;
+      }
+
+      body.innerHTML = appState.cart.map((item, idx) => `
+        <div class="py-3.5 flex gap-3.5">
+          <img src="${item.image}" alt="${item.name}" class="w-16 h-16 rounded-lg object-cover bg-brandGray flex-shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div class="flex justify-between gap-2">
+              <h4 class="text-xs font-bold text-brandBlack truncate">${item.name}</h4>
+              <button onclick="removeCartLine(${idx})" class="text-gray-400 hover:text-brandRed text-base leading-none">&times;</button>
+            </div>
+            ${item.options.length > 0 ? `<p class="text-[11px] text-gray-500 mt-0.5 line-clamp-2">${item.options.join(', ')}</p>` : ''}
+            <div class="flex items-center justify-between mt-2">
+              <div class="flex items-center space-x-2 bg-brandGray rounded px-2 py-0.5">
+                <button onclick="updateCartLineQty(${idx}, -1)" class="text-xs font-bold px-1">&minus;</button>
+                <span class="text-xs font-bold">${item.qty}</span>
+                <button onclick="updateCartLineQty(${idx}, 1)" class="text-xs font-bold px-1">&plus;</button>
+              </div>
+              <span class="text-xs font-extrabold text-brandBlack">${formatFCFA(item.unitPrice * item.qty)}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      const subtotal = getCartSubtotal();
+      footer.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex justify-between text-xs text-gray-600">
+            <span>Mode de récupération</span>
+            <span class="font-bold text-brandBlack">Retrait sur place (Gratuit)</span>
+          </div>
+          <div class="flex justify-between text-base font-extrabold text-brandBlack pt-2 border-t border-gray-300">
+            <span>Total général</span>
+            <span class="text-brandRed">${formatFCFA(subtotal)}</span>
+          </div>
+          <button onclick="toggleCartDrawer(false); goClient('checkout')" class="w-full py-3.5 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-base uppercase font-bold tracking-wider">
+            Passer la commande
+          </button>
+          <button onclick="toggleCartDrawer(false); goClient('cart')" class="w-full py-2.5 rounded-xl border border-brandBlack text-brandBlack text-xs font-bold uppercase tracking-wider hover:bg-brandBlack hover:text-brandWhite transition-colors">
+            Voir la page panier
+          </button>
+        </div>
+      `;
+    }
+
+    function renderClientCartPage() {
+      const subtotal = getCartSubtotal();
+
+      return `
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+          <h1 class="font-display text-4xl sm:text-5xl font-bold uppercase mb-2">Mon Panier</h1>
+          <p class="text-sm text-gray-600 mb-8">Toutes les commandes sont préparées à la minute pour un retrait au restaurant.</p>
+
+          ${appState.cart.length === 0 ? `
+            <div class="bg-brandGray rounded-2xl p-12 text-center space-y-5">
+              <div class="text-5xl">🍟</div>
+              <h2 class="font-display text-3xl uppercase">Votre panier est vide</h2>
+              <p class="text-sm text-gray-600 max-w-md mx-auto">Vous n’avez pas encore sélectionné de produit. Parcourez notre carte pour composer votre repas.</p>
+              <button onclick="goClient('menu')" class="px-8 py-4 rounded-xl bg-brandRed text-brandWhite font-display text-lg uppercase font-bold tracking-wider">
+                Retourner au menu
+              </button>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              <div class="lg:col-span-8 space-y-4">
+                ${appState.cart.map((item, idx) => `
+                  <div class="bg-brandWhite border border-gray-200 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                    <div class="flex items-start space-x-4">
+                      <img src="${item.image}" alt="${item.name}" class="w-20 h-20 rounded-lg object-cover bg-brandGray flex-shrink-0" />
+                      <div>
+                        <h3 class="font-display text-xl font-bold uppercase">${item.name}</h3>
+                        ${item.options.length > 0 ? `<p class="text-xs text-gray-600 mt-1">${item.options.join(' • ')}</p>` : ''}
+                        <p class="text-xs text-gray-500 mt-1">Prix unitaire : ${formatFCFA(item.unitPrice)}</p>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between sm:justify-end gap-5 pt-3 sm:pt-0 border-t sm:border-t-0 border-gray-100">
+                      <div class="flex items-center space-x-3 bg-brandGray rounded-lg px-3 py-1.5">
+                        <button onclick="updateCartLineQty(${idx}, -1)" class="font-bold text-base px-1">&minus;</button>
+                        <span class="font-bold text-sm">${item.qty}</span>
+                        <button onclick="updateCartLineQty(${idx}, 1)" class="font-bold text-base px-1">&plus;</button>
+                      </div>
+                      <span class="font-display text-xl font-bold w-28 text-right">${formatFCFA(item.unitPrice * item.qty)}</span>
+                      <button onclick="removeCartLine(${idx})" class="text-xs font-bold text-brandRed hover:underline">Supprimer</button>
+                    </div>
+                  </div>
+                `).join('')}
+
+                <div class="pt-2">
+                  <button onclick="goClient('menu')" class="text-sm font-bold text-brandBlack hover:text-brandRed">&larr; Retourner au menu pour ajouter d'autres produits</button>
+                </div>
+              </div>
+
+              <div class="lg:col-span-4">
+                <div class="bg-brandGray rounded-2xl p-6 space-y-5 border border-gray-200 sticky top-24">
+                  <h2 class="font-display text-2xl font-bold uppercase">Récapitulatif</h2>
+                  <div class="p-3.5 rounded-xl bg-brandWhite border border-gray-200 text-xs space-y-1">
+                    <span class="font-bold text-brandRed uppercase block">Mode de retrait</span>
+                    <p class="text-gray-700">Retrait gratuit directement chez <strong>${appState.settings.restaurantName}</strong> (aucune livraison).</p>
+                  </div>
+                  <div class="space-y-2.5 text-sm border-t border-gray-300 pt-4">
+                    <div class="flex justify-between text-gray-600">
+                      <span>Sous-total</span>
+                      <span>${formatFCFA(subtotal)}</span>
+                    </div>
+                    <div class="flex justify-between text-gray-600">
+                      <span>Frais de retrait</span>
+                      <span class="font-bold text-emerald-700">0 FCFA</span>
+                    </div>
+                    <div class="flex justify-between text-lg font-extrabold text-brandBlack pt-3 border-t border-gray-300">
+                      <span>Total général</span>
+                      <span class="text-brandRed">${formatFCFA(subtotal)}</span>
+                    </div>
+                  </div>
+                  <button onclick="goClient('checkout')" class="w-full py-4 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-lg uppercase font-bold tracking-wider shadow-md transition-colors">
+                    Passer la commande
+                  </button>
+                </div>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function updateCartLineQty(idx, delta) {
+      if (!appState.cart[idx]) return;
+      appState.cart[idx].qty += delta;
+      if (appState.cart[idx].qty <= 0) appState.cart.splice(idx, 1);
+      persistAll();
+      updateCartCounters();
+      renderCartDrawer();
+      if (appState.clientPage === 'cart') render();
+    }
+
+    function removeCartLine(idx) {
+      appState.cart.splice(idx, 1);
+      persistAll();
+      updateCartCounters();
+      renderCartDrawer();
+      if (appState.clientPage === 'cart') render();
+      showToast('Produit supprimé du panier');
+    }
+
+    // =========================================================================
+    // 10. PAGE 5 — VALIDATION DE COMMANDE (SANS COMPTE, WAVE OU SUR PLACE)
+    // =========================================================================
+    function renderClientCheckout() {
+      if (appState.cart.length === 0) {
+        return `
+          <div class="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+            <h1 class="font-display text-3xl uppercase">Votre panier est vide</h1>
+            <button onclick="goClient('menu')" class="px-6 py-3 rounded-lg bg-brandRed text-brandWhite text-xs font-bold uppercase">Retourner au menu</button>
+          </div>
+        `;
+      }
+
+      const subtotal = getCartSubtotal();
+      const cf = appState.checkoutForm;
+
+      return `
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+          <div class="mb-8">
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Commande Express Sans Compte</span>
+            <h1 class="font-display text-4xl sm:text-5xl font-bold uppercase mt-1">Validation de Commande</h1>
+          </div>
+
+          <form onsubmit="submitCheckoutForm(event)" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div class="lg:col-span-7 space-y-6">
+              
+              <!-- ENCADRÉ RETRAIT AU RESTAURANT -->
+              <div class="p-5 rounded-xl bg-brandYellow/20 border-2 border-brandYellow flex items-start space-x-3.5">
+                <span class="text-2xl">🏪</span>
+                <div>
+                  <h3 class="font-display text-lg font-bold uppercase text-brandBlack">Votre commande sera à récupérer directement chez ${appState.settings.restaurantName}.</h3>
+                  <p class="text-xs text-gray-700 mt-1">Aucun service de livraison n’est proposé. Aucune adresse de livraison n’est requise.</p>
+                </div>
+              </div>
+
+              <!-- INFORMATIONS CLIENT -->
+              <div class="bg-brandWhite border border-gray-200 rounded-xl p-6 space-y-4 shadow-sm">
+                <h2 class="font-display text-2xl font-bold uppercase">1. Vos Coordonnées (Sans Compte)</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold uppercase text-gray-700 mb-1.5">Nom *</label>
+                    <input id="cf-lastname" type="text" required value="${cf.lastName}" placeholder="Ex: Diallo" class="w-full px-4 py-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:border-brandRed" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold uppercase text-gray-700 mb-1.5">Prénom *</label>
+                    <input id="cf-firstname" type="text" required value="${cf.firstName}" placeholder="Ex: Moussa" class="w-full px-4 py-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:border-brandRed" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold uppercase text-gray-700 mb-1.5">Numéro de téléphone (SMS / WhatsApp) *</label>
+                    <input id="cf-phone" type="tel" required value="${cf.phone}" placeholder="Ex: +221 77 000 00 00" class="w-full px-4 py-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:border-brandRed" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold uppercase text-gray-700 mb-1.5">Adresse e-mail (Facultative)</label>
+                    <input id="cf-email" type="email" value="${cf.email}" placeholder="client@exemple.com" class="w-full px-4 py-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:border-brandRed" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- CHOIX DU MODE DE PAIEMENT -->
+              <div class="bg-brandWhite border border-gray-200 rounded-xl p-6 space-y-4 shadow-sm">
+                <h2 class="font-display text-2xl font-bold uppercase">2. Mode de Paiement</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  
+                  <!-- OPTION 1 : WAVE -->
+                  <div onclick="selectCheckoutPayment('wave')" class="cursor-pointer rounded-xl border-2 p-5 transition-all ${cf.paymentMethod === 'wave' ? 'border-waveBlue bg-waveBlue/5 shadow-md' : 'border-gray-200 hover:border-gray-400'}">
+                    <div class="flex items-center justify-between mb-3">
+                      <div class="flex items-center space-x-2">
+                        <span class="w-9 h-9 rounded-full bg-waveBlue text-brandWhite font-extrabold flex items-center justify-center text-sm shadow-sm">W</span>
+                        <span class="font-display text-xl font-bold uppercase">Payer avec Wave</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded bg-waveBlue text-brandBlack text-[10px] font-extrabold uppercase">Paiement en ligne</span>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed">Paiement mobile sécurisé en ligne via l’application Wave avant le retrait.</p>
+                  </div>
+
+                  <!-- OPTION 2 : PAYER SUR PLACE -->
+                  <div onclick="selectCheckoutPayment('onsite')" class="cursor-pointer rounded-xl border-2 p-5 transition-all ${cf.paymentMethod === 'onsite' ? 'border-brandRed bg-brandRed/5 shadow-md' : 'border-gray-200 hover:border-gray-400'}">
+                    <div class="flex items-center justify-between mb-3">
+                      <div class="flex items-center space-x-2">
+                        <span class="w-9 h-9 rounded-full bg-brandBlack text-brandYellow font-extrabold flex items-center justify-center text-base">🏪</span>
+                        <span class="font-display text-xl font-bold uppercase">Payer sur place</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded bg-brandGray text-brandBlack text-[10px] font-extrabold uppercase">Au comptoir</span>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed">Réglez votre commande directement au restaurant lors du retrait.</p>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+
+            <!-- RÉCAPITULATIF & BOUTON FINAL -->
+            <div class="lg:col-span-5">
+              <div class="bg-brandGray rounded-2xl p-6 space-y-5 border border-gray-200 sticky top-24">
+                <h2 class="font-display text-2xl font-bold uppercase">Récapitulatif de Commande</h2>
+                <div class="divide-y divide-gray-300 max-h-72 overflow-y-auto pr-1">
+                  ${appState.cart.map(item => `
+                    <div class="py-3 flex justify-between gap-3 text-xs">
+                      <div>
+                        <span class="font-bold text-brandBlack">${item.qty}× ${item.name}</span>
+                        ${item.options.length > 0 ? `<p class="text-gray-500 mt-0.5">${item.options.join(', ')}</p>` : ''}
+                      </div>
+                      <span class="font-bold whitespace-nowrap">${formatFCFA(item.unitPrice * item.qty)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <div class="border-t border-gray-300 pt-4 space-y-2 text-sm">
+                  <div class="flex justify-between text-gray-600">
+                    <span>Mode de paiement choisi</span>
+                    <span class="font-bold text-brandBlack">${cf.paymentMethod === 'wave' ? 'Wave (En ligne)' : 'Paiement sur place'}</span>
+                  </div>
+                  <div class="flex justify-between text-lg font-extrabold text-brandBlack pt-2">
+                    <span>Total à régler</span>
+                    <span class="text-brandRed">${formatFCFA(subtotal)}</span>
+                  </div>
+                </div>
+
+                <button type="submit" class="w-full py-4 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-lg uppercase font-bold tracking-wider shadow-lg transition-colors">
+                  CONFIRMER MA COMMANDE
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      `;
+    }
+
+    function selectCheckoutPayment(method) {
+      appState.checkoutForm.paymentMethod = method;
+      render();
+    }
+
+    function submitCheckoutForm(e) {
+      e.preventDefault();
+      appState.checkoutForm.lastName = document.getElementById('cf-lastname').value.trim();
+      appState.checkoutForm.firstName = document.getElementById('cf-firstname').value.trim();
+      appState.checkoutForm.phone = document.getElementById('cf-phone').value.trim();
+      appState.checkoutForm.email = document.getElementById('cf-email').value.trim();
+
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const dateStr = now.toLocaleDateString('fr-FR') + ' à ' + timeStr;
+      const newId = 'AB-2026-' + Math.floor(106 + Math.random() * 890);
+
+      const orderDraft = {
+        id: newId,
+        customerFirstName: appState.checkoutForm.firstName,
+        customerLastName: appState.checkoutForm.lastName,
+        phone: appState.checkoutForm.phone,
+        email: appState.checkoutForm.email,
+        createdAt: dateStr,
+        paymentMethod: appState.checkoutForm.paymentMethod,
+        paymentStatus: appState.checkoutForm.paymentMethod === 'wave' ? 'En attente Wave' : 'À régler sur place',
+        status: 'recue',
+        total: getCartSubtotal(),
+        items: appState.cart.map(i => ({ ...i })),
+        history: [{ status: 'Commande reçue', time: timeStr }]
+      };
+
+      if (appState.checkoutForm.paymentMethod === 'wave') {
+        appState.pendingWaveOrder = orderDraft;
+        appState.waveState = 'pending';
+        goClient('wave');
+      } else {
+        finalizeOrderRegistration(orderDraft);
+      }
+    }
+
+    function finalizeOrderRegistration(orderObj) {
+      appState.orders.unshift(orderObj);
+      appState.lastConfirmedOrder = orderObj;
+      appState.trackingSearchId = orderObj.id;
+      appState.cart = [];
+      appState.pendingWaveOrder = null;
+      persistAll();
+      showToast(`📲 Notification SMS/WhatsApp envoyée au ${orderObj.phone} : Commande #${orderObj.id} enregistrée !`);
+      goClient('confirmation');
+    }
+
+    // =========================================================================
+    // 11. PAGE 6 — INTERFACE DE PAIEMENT WAVE (4 ÉTATS EXPLICITES)
+    // =========================================================================
+    function renderClientWavePayment() {
+      const ord = appState.pendingWaveOrder;
+      if (!ord) {
+        return `
+          <div class="max-w-lg mx-auto px-4 py-20 text-center space-y-4">
+            <h1 class="font-display text-3xl uppercase">Aucune transaction Wave en cours</h1>
+            <button onclick="goClient('menu')" class="px-6 py-3 rounded-lg bg-brandRed text-brandWhite text-xs font-bold uppercase">Retourner au menu</button>
+          </div>
+        `;
+      }
+
+      const ws = appState.waveState;
+
+      return `
+        <div class="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+          <div class="bg-brandWhite border-2 border-waveBlue rounded-2xl overflow-hidden shadow-xl">
+            
+            <!-- En-tête Wave -->
+            <div class="bg-waveBlue text-brandBlack px-6 py-5 flex items-center justify-between">
+              <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-full bg-brandWhite text-waveBlue font-extrabold flex items-center justify-center text-xl shadow">W</div>
+                <div>
+                  <h1 class="font-display text-2xl font-bold uppercase leading-none">Paiement Mobile Wave</h1>
+                  <span class="text-xs font-semibold">Bénéficiaire : ${appState.settings.restaurantName}</span>
+                </div>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] uppercase font-bold block">Montant à payer</span>
+                <span class="font-display text-2xl font-bold">${formatFCFA(ord.total)}</span>
+              </div>
+            </div>
+
+            <div class="p-6 sm:p-8 space-y-6">
+              <!-- Indicateur de progression -->
+              <div class="flex items-center justify-between text-xs font-bold">
+                <span class="text-waveDark">1. Récapitulatif</span>
+                <span class="flex-1 h-1 mx-3 ${ws === 'success' ? 'bg-emerald-500' : 'bg-waveBlue'}"></span>
+                <span class="${ws === 'pending' ? 'text-waveDark underline' : ''}">2. Validation Wave</span>
+                <span class="flex-1 h-1 mx-3 ${ws === 'success' ? 'bg-emerald-500' : 'bg-gray-200'}"></span>
+                <span class="${ws === 'success' ? 'text-emerald-700' : 'text-gray-400'}">3. Confirmation</span>
+              </div>
+
+              <!-- États explicites du paiement Wave -->
+              ${ws === 'pending' ? `
+                <div class="p-5 rounded-xl bg-waveBlue/10 border border-waveBlue/40 text-center space-y-4">
+                  <span class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-brandYellow text-brandBlack text-xs font-extrabold uppercase">
+                    <span>⏳ Paiement en attente de validation</span>
+                  </span>
+                  <p class="text-sm text-gray-700 max-w-md mx-auto">
+                    Scannez le QR Code ci-dessous avec votre application <strong>Wave</strong> ou validez la demande reçue sur le numéro <strong>${ord.phone}</strong>.
+                  </p>
+
+                  <!-- QR Code SVG stylisé Wave -->
+                  <div class="w-44 h-44 mx-auto bg-brandWhite p-3 rounded-xl border-2 border-brandBlack flex flex-col items-center justify-center shadow-sm">
+                    <svg class="w-32 h-32 text-brandBlack" viewBox="0 0 100 100" fill="currentColor">
+                      <rect x="10" y="10" width="25" height="25" fill="none" stroke="currentColor" stroke-width="6"/>
+                      <rect x="17" y="17" width="11" height="11"/>
+                      <rect x="65" y="10" width="25" height="25" fill="none" stroke="currentColor" stroke-width="6"/>
+                      <rect x="72" y="17" width="11" height="11"/>
+                      <rect x="10" y="65" width="25" height="25" fill="none" stroke="currentColor" stroke-width="6"/>
+                      <rect x="17" y="72" width="11" height="11"/>
+                      <rect x="45" y="15" width="10" height="10"/><rect x="45" y="35" width="10" height="20"/>
+                      <rect x="15" y="45" width="20" height="10"/><rect x="65" y="45" width="25" height="10"/>
+                      <rect x="45" y="65" width="15" height="25"/><rect x="70" y="70" width="20" height="20"/>
+                    </svg>
+                    <span class="text-[10px] font-bold tracking-widest uppercase mt-1">Réf: ${ord.id}</span>
+                  </div>
+                </div>
+              ` : ws === 'failed' ? `
+                <div class="p-5 rounded-xl bg-brandRed/10 border border-brandRed text-center space-y-2">
+                  <span class="inline-block px-3 py-1 rounded-full bg-brandRed text-brandWhite text-xs font-bold uppercase">✕ Paiement échoué</span>
+                  <p class="text-sm text-gray-800 font-medium">La transaction Wave n’a pas pu aboutir (solde insuffisant ou délai expiré).</p>
+                  <p class="text-xs text-gray-600">Vous pouvez réessayer le paiement Wave ou basculer vers le paiement sur place au restaurant.</p>
+                </div>
+              ` : ws === 'cancelled' ? `
+                <div class="p-5 rounded-xl bg-brandGray border border-gray-300 text-center space-y-2">
+                  <span class="inline-block px-3 py-1 rounded-full bg-brandBlack text-brandWhite text-xs font-bold uppercase">Paiement annulé</span>
+                  <p class="text-sm text-gray-700">Vous avez annulé la transaction Wave. Votre commande n’est pas encore enregistrée.</p>
+                </div>
+              ` : `
+                <div class="p-5 rounded-xl bg-emerald-50 border border-emerald-500 text-center space-y-2">
+                  <span class="inline-block px-3 py-1 rounded-full bg-emerald-600 text-brandWhite text-xs font-bold uppercase">✓ Paiement réussi</span>
+                  <p class="text-sm text-emerald-900 font-semibold">Transaction Wave confirmée !</p>
+                </div>
+              `}
+
+              <!-- Récapitulatif rapide -->
+              <div class="bg-brandGray rounded-xl p-4 text-xs space-y-1.5">
+                <div class="flex justify-between"><span class="text-gray-600">Client :</span><strong>${ord.customerFirstName} ${ord.customerLastName} (${ord.phone})</strong></div>
+                <div class="flex justify-between"><span class="text-gray-600">Articles :</span><strong>${ord.items.reduce((s, i) => s + i.qty, 0)} produit(s)</strong></div>
+                <div class="flex justify-between"><span class="text-gray-600">Retrait :</span><strong>Sur place chez ${appState.settings.restaurantName}</strong></div>
+              </div>
+
+              <!-- Contrôles explicites (Aucune validation automatique trompeuse) -->
+              <div class="space-y-3 pt-2 border-t border-gray-200">
+                <p class="text-[11px] text-center text-gray-500">Contrôles de simulation du retour serveur Wave :</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button type="button" onclick="handleWaveOutcome('success')" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-brandWhite text-xs font-bold uppercase tracking-wider">
+                    ✓ Valider Paiement Réussi
+                  </button>
+                  <button type="button" onclick="handleWaveOutcome('failed')" class="py-3 px-4 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite text-xs font-bold uppercase tracking-wider">
+                    ✕ Simuler un Échec
+                  </button>
+                  <button type="button" onclick="handleWaveOutcome('cancelled')" class="py-3 px-4 rounded-xl bg-brandBlack hover:bg-gray-800 text-brandWhite text-xs font-bold uppercase tracking-wider">
+                    Annuler le Paiement
+                  </button>
+                </div>
+                <div class="text-center pt-1">
+                  <button type="button" onclick="switchWaveToOnsite()" class="text-xs font-bold text-brandRed underline underline-offset-4">
+                    Ou choisir finalement le paiement sur place au restaurant &rarr;
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleWaveOutcome(outcome) {
+      if (!appState.pendingWaveOrder) return;
+      appState.waveState = outcome;
+
+      if (outcome === 'success') {
+        const finalized = { ...appState.pendingWaveOrder, paymentStatus: 'Payé (Wave)' };
+        render();
+        setTimeout(() => finalizeOrderRegistration(finalized), 450);
+      } else {
+        render();
+      }
+    }
+
+    function switchWaveToOnsite() {
+      if (!appState.pendingWaveOrder) return;
+      const finalized = {
+        ...appState.pendingWaveOrder,
+        paymentMethod: 'onsite',
+        paymentStatus: 'À régler sur place'
+      };
+      finalizeOrderRegistration(finalized);
+    }
+
+    // =========================================================================
+    // 12. PAGE 7 — CONFIRMATION DE COMMANDE
+    // =========================================================================
+    function renderClientConfirmation() {
+      const ord = appState.lastConfirmedOrder || appState.orders[0];
+      if (!ord) return renderClientHome();
+
+      const stepInfo = ORDER_STATUS_STEPS.find(s => s.key === ord.status) || ORDER_STATUS_STEPS[0];
+
+      return `
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+          <div class="bg-brandWhite border-2 border-brandBlack rounded-2xl p-6 sm:p-10 shadow-lg text-center space-y-6">
+            <div class="w-16 h-16 mx-auto rounded-full bg-emerald-600 text-brandWhite flex items-center justify-center text-3xl font-bold shadow">
+              ✓
+            </div>
+            <div class="space-y-2">
+              <span class="px-3 py-1 rounded-full bg-brandYellow text-brandBlack text-xs font-extrabold uppercase">Confirmation Officielle</span>
+              <h1 class="font-display text-3xl sm:text-5xl font-bold uppercase">Votre commande a bien été enregistrée !</h1>
+              <p class="text-sm text-gray-600">Une notification de suivi a été générée pour le <strong>${ord.phone}</strong>.</p>
+            </div>
+
+            <div class="p-4 rounded-xl bg-brandGray border border-gray-300 inline-block">
+              <span class="text-xs uppercase font-bold text-gray-500 block">Numéro de commande à présenter</span>
+              <span class="font-display text-3xl sm:text-4xl font-bold text-brandRed tracking-wider">${ord.id}</span>
+            </div>
+
+            <div class="text-left bg-brandGray rounded-xl p-5 space-y-3 text-sm">
+              <div class="flex justify-between"><span class="text-gray-600">Statut actuel :</span><strong class="text-brandRed uppercase">${stepInfo.label}</strong></div>
+              <div class="flex justify-between"><span class="text-gray-600">Mode de paiement :</span><strong>${ord.paymentMethod === 'wave' ? 'Wave Mobile' : 'Paiement sur place'} (${ord.paymentStatus})</strong></div>
+              <div class="flex justify-between"><span class="text-gray-600">Lieu de retrait :</span><strong>${appState.settings.restaurantName} (Sur place)</strong></div>
+              <div class="border-t border-gray-300 pt-3 space-y-1.5">
+                ${ord.items.map(i => `
+                  <div class="flex justify-between text-xs">
+                    <span>${i.qty}× ${i.name}</span>
+                    <span class="font-bold">${formatFCFA(i.unitPrice * i.qty)}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="flex justify-between font-extrabold text-base pt-2 border-t border-gray-300">
+                <span>Total :</span>
+                <span class="text-brandRed">${formatFCFA(ord.total)}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+              <button onclick="goClient('tracking', { orderId: '${ord.id}' })" class="px-8 py-4 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-lg uppercase font-bold tracking-wider">
+                Suivre ma commande
+              </button>
+              <button onclick="goClient('home')" class="px-8 py-4 rounded-xl border-2 border-brandBlack text-brandBlack hover:bg-brandBlack hover:text-brandWhite font-display text-lg uppercase font-bold tracking-wider transition-colors">
+                Retour à l'accueil
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 13. PAGE 8 — SUIVI DE COMMANDE EN TEMPS RÉEL (5 ÉTAPES)
+    // =========================================================================
+    function renderClientTracking() {
+      const qId = (appState.trackingSearchId || '').trim().toUpperCase();
+      const qPhone = (appState.trackingSearchPhone || '').trim();
+
+      const foundOrder = appState.orders.find(o => {
+        const matchId = qId ? o.id.toUpperCase() === qId : true;
+        const matchPhone = qPhone ? o.phone.replace(/\s+/g, '').includes(qPhone.replace(/\s+/g, '')) : true;
+        return (qId || qPhone) && matchId && matchPhone;
+      });
+
+      const currentStepIdx = foundOrder
+        ? ORDER_STATUS_STEPS.findIndex(s => s.key === foundOrder.status)
+        : -1;
+
+      return `
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Suivi en Direct</span>
+            <h1 class="font-display text-4xl sm:text-5xl font-bold uppercase mt-1">Suivre Ma Commande</h1>
+            <p class="text-sm text-gray-600 mt-1">Entrez votre numéro de commande (ou numéro de téléphone) pour connaître l’avancement de la préparation.</p>
+          </div>
+
+          <!-- Formulaire de recherche -->
+          <form onsubmit="submitTrackingSearch(event)" class="bg-brandGray p-5 rounded-2xl border border-gray-200 grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-5">
+              <label class="block text-[11px] font-bold uppercase text-gray-600 mb-1">Numéro de commande</label>
+              <input id="tr-id" type="text" value="${appState.trackingSearchId}" placeholder="Ex: AB-2026-104" class="w-full px-4 py-2.5 rounded-lg bg-brandWhite border border-gray-300 text-sm uppercase font-bold focus:outline-none focus:border-brandRed" />
+            </div>
+            <div class="sm:col-span-4">
+              <label class="block text-[11px] font-bold uppercase text-gray-600 mb-1">Téléphone (Optionnel)</label>
+              <input id="tr-phone" type="tel" value="${appState.trackingSearchPhone}" placeholder="Ex: 77 412 88 10" class="w-full px-4 py-2.5 rounded-lg bg-brandWhite border border-gray-300 text-sm focus:outline-none focus:border-brandRed" />
+            </div>
+            <div class="sm:col-span-3 flex items-end">
+              <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-base uppercase font-bold tracking-wider">
+                Rechercher
+              </button>
+            </div>
+          </form>
+
+          <!-- Accès rapide aux commandes actives de la démonstration -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-gray-500 font-semibold">Commandes récentes :</span>
+            ${appState.orders.slice(0, 4).map(o => `
+              <button onclick="quickSelectTracking('${o.id}')" class="px-3 py-1 rounded-full border ${foundOrder && foundOrder.id === o.id ? 'bg-brandBlack text-brandWhite border-brandBlack' : 'bg-brandWhite border-gray-300 hover:border-brandRed'} font-bold">
+                ${o.id}
+              </button>
+            `).join('')}
+          </div>
+
+          ${!foundOrder ? `
+            <div class="p-10 bg-brandWhite border border-gray-200 rounded-2xl text-center space-y-2">
+              <p class="font-display text-2xl uppercase">Aucune commande trouvée</p>
+              <p class="text-xs text-gray-500">Vérifiez le numéro saisi ou sélectionnez une commande récente ci-dessus.</p>
+            </div>
+          ` : `
+            <div class="bg-brandWhite border-2 border-brandBlack rounded-2xl p-6 sm:p-8 shadow-md space-y-8">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-200">
+                <div>
+                  <span class="text-xs font-bold uppercase text-gray-500">Commande N°</span>
+                  <h2 class="font-display text-3xl font-bold text-brandRed">${foundOrder.id}</h2>
+                  <p class="text-xs text-gray-600 mt-0.5">Passée le ${foundOrder.createdAt} · Client : ${foundOrder.customerFirstName} ${foundOrder.customerLastName}</p>
+                </div>
+                <div class="text-left sm:text-right space-y-1">
+                  <span class="inline-block px-3 py-1 rounded-full ${foundOrder.status === 'annulee' ? 'bg-brandRed text-brandWhite' : 'bg-brandYellow text-brandBlack'} text-xs font-extrabold uppercase">
+                    ${foundOrder.status === 'annulee' ? 'Commande Annulée' : ORDER_STATUS_STEPS[currentStepIdx]?.label}
+                  </span>
+                  <p class="text-xs text-gray-600">${foundOrder.paymentMethod === 'wave' ? 'Wave Mobile' : 'Paiement sur place'} — <strong>${foundOrder.paymentStatus}</strong></p>
+                </div>
+              </div>
+
+              <!-- PROGRESSION VISUELLE EN 5 ÉTAPES -->
+              ${foundOrder.status === 'annulee' ? `
+                <div class="p-4 rounded-xl bg-brandRed/10 border border-brandRed text-sm text-brandRed font-semibold">
+                  Cette commande a été annulée par le restaurant. Contactez-nous pour plus d’informations.
+                </div>
+              ` : `
+                <div class="space-y-4">
+                  ${ORDER_STATUS_STEPS.map((st, idx) => {
+                    const done = idx <= currentStepIdx;
+                    const active = idx === currentStepIdx;
+                    return `
+                      <div class="flex items-start space-x-4">
+                        <div class="flex flex-col items-center">
+                          <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${done ? 'bg-brandRed text-brandWhite' : 'bg-gray-200 text-gray-500'} ${active ? 'ring-4 ring-brandYellow' : ''}">
+                            ${done ? '✓' : idx + 1}
+                          </div>
+                          ${idx < ORDER_STATUS_STEPS.length - 1 ? `<div class="w-0.5 h-8 ${idx < currentStepIdx ? 'bg-brandRed' : 'bg-gray-200'}"></div>` : ''}
+                        </div>
+                        <div class="pt-1">
+                          <h4 class="font-display text-lg font-bold uppercase ${done ? 'text-brandBlack' : 'text-gray-400'}">${st.label}</h4>
+                          <p class="text-xs ${done ? 'text-gray-600' : 'text-gray-400'}">${st.desc}</p>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+
+              <!-- Détails des produits commandés -->
+              <div class="bg-brandGray rounded-xl p-5 space-y-3">
+                <h3 class="font-display text-lg font-bold uppercase">Produits de la commande</h3>
+                <div class="divide-y divide-gray-300">
+                  ${foundOrder.items.map(i => `
+                    <div class="py-2.5 flex justify-between text-xs">
+                      <div>
+                        <strong>${i.qty}× ${i.name}</strong>
+                        ${i.options?.length ? `<span class="text-gray-500 block">${i.options.join(', ')}</span>` : ''}
+                      </div>
+                      <span class="font-bold">${formatFCFA(i.unitPrice * i.qty)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="flex justify-between font-extrabold text-base pt-2 border-t border-gray-300">
+                  <span>Montant Total</span>
+                  <span class="text-brandRed">${formatFCFA(foundOrder.total)}</span>
+                </div>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function submitTrackingSearch(e) {
+      e.preventDefault();
+      appState.trackingSearchId = document.getElementById('tr-id').value;
+      appState.trackingSearchPhone = document.getElementById('tr-phone').value;
+      render();
+    }
+
+    function quickSelectTracking(id) {
+      appState.trackingSearchId = id;
+      appState.trackingSearchPhone = '';
+      render();
+    }
+
+    // =========================================================================
+    // 14. PAGES 9, 10, 11, 12 — OFFRES, À PROPOS, CONTACT, FAQ
+    // =========================================================================
+    function renderClientOffers() {
+      const promoProducts = appState.products.filter(p => p.isPromo || p.category === 'Menus & Combos');
+
+      return `
+        <div class="space-y-12 pb-16">
+          <section class="bg-brandRed text-brandWhite py-14 sm:py-20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+              <span class="inline-block px-3.5 py-1 rounded bg-brandYellow text-brandBlack text-xs font-extrabold uppercase tracking-wider">Promotions & Menus Spéciaux</span>
+              <h1 class="font-display text-4xl sm:text-6xl font-bold uppercase">Nos Offres Gourmandes</h1>
+              <p class="text-base text-white/90 max-w-2xl">Profitez de nos formules combos et réductions temporaires disponibles en commande en ligne pour retrait au restaurant.</p>
+            </div>
+          </section>
+
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              ${promoProducts.map(renderProductCard).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderClientAbout() {
+      return `
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div class="lg:col-span-6 space-y-5">
+              <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Notre Identité</span>
+              <h1 class="font-display text-4xl sm:text-6xl font-bold uppercase leading-tight">La Passion du Burger Généreux & du Poulet Croustillant</h1>
+              <p class="text-base text-gray-600 leading-relaxed">
+                <strong>${appState.settings.restaurantName}</strong> est un restaurant de restauration rapide moderne dédié aux amateurs de saveurs authentiques : steaks smashés saisis à la plancha, filets de poulet croustillants marinés et menus complets préparés à la commande.
+              </p>
+              <p class="text-sm text-gray-600 leading-relaxed">
+                Afin de garantir une qualité optimale et des produits servis bien chauds, notre établissement fonctionne exclusivement en <strong>retrait sur place</strong>. Commandez en ligne en quelques secondes et récupérez votre sac directement au comptoir.
+              </p>
+            </div>
+            <div class="lg:col-span-6">
+              <img src="https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?auto=format&fit=crop&w=1200&q=85" alt="Menus American Burger" class="rounded-2xl shadow-lg w-full aspect-[4/3] object-cover" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="p-6 rounded-2xl bg-brandGray space-y-2">
+              <span class="text-brandRed font-display text-3xl font-bold">01</span>
+              <h3 class="font-display text-xl font-bold uppercase">Fraîcheur & Cuisson Minute</h3>
+              <p class="text-sm text-gray-600">Aucune attente prolongée sous lampe chauffante : votre commande est lancée en cuisine dès validation.</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-brandGray space-y-2">
+              <span class="text-brandRed font-display text-3xl font-bold">02</span>
+              <h3 class="font-display text-xl font-bold uppercase">Simplicité Totale</h3>
+              <p class="text-sm text-gray-600">Aucun compte à créer. Choisissez vos produits, réglez via Wave ou sur place, et suivez votre préparation en direct.</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-brandGray space-y-2">
+              <span class="text-brandRed font-display text-3xl font-bold">03</span>
+              <h3 class="font-display text-xl font-bold uppercase">Accueil Chaleureux</h3>
+              <p class="text-sm text-gray-600">Notre équipe vous accueille dans un espace unique pensé pour un retrait fluide et rapide.</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderClientContact() {
+      const s = appState.settings;
+      return `
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Nous Trouver & Nous Écrire</span>
+            <h1 class="font-display text-4xl sm:text-5xl font-bold uppercase mt-1">Contact & Informations</h1>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div class="lg:col-span-6 space-y-4">
+              <div class="p-5 rounded-xl bg-brandGray border border-gray-200">
+                <span class="text-xs font-bold uppercase text-brandRed block mb-1">Adresse du Restaurant (Retrait uniquement)</span>
+                <p class="text-sm font-semibold">${s.address}</p>
+              </div>
+              <div class="p-5 rounded-xl bg-brandGray border border-gray-200">
+                <span class="text-xs font-bold uppercase text-brandRed block mb-1">Horaires d'Ouverture</span>
+                <p class="text-sm font-semibold">${s.hours}</p>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="p-5 rounded-xl bg-brandGray border border-gray-200">
+                  <span class="text-xs font-bold uppercase text-brandRed block mb-1">Téléphone</span>
+                  <p class="text-sm font-semibold">${s.phone}</p>
+                </div>
+                <div class="p-5 rounded-xl bg-brandGray border border-gray-200">
+                  <span class="text-xs font-bold uppercase text-brandRed block mb-1">WhatsApp</span>
+                  <p class="text-sm font-semibold">${s.whatsapp}</p>
+                </div>
+              </div>
+              <div class="p-5 rounded-xl bg-brandBlack text-brandWhite flex items-center justify-between">
+                <div>
+                  <span class="text-xs uppercase text-brandYellow font-bold block">Réseaux Sociaux</span>
+                  <span class="text-sm">${s.instagram} · ${s.tiktok}</span>
+                </div>
+                <button onclick="goClient('faq')" class="px-4 py-2 rounded-lg bg-brandRed text-xs font-bold uppercase">Consulter la FAQ</button>
+              </div>
+            </div>
+
+            <!-- Zone Carte de Localisation Placeholder -->
+            <div class="lg:col-span-6 bg-brandGray rounded-2xl border-2 border-dashed border-gray-300 p-8 flex flex-col items-center justify-center text-center space-y-4 min-h-[320px]">
+              <div class="w-14 h-14 rounded-full bg-brandRed text-brandWhite flex items-center justify-center text-2xl shadow">📍</div>
+              <h3 class="font-display text-2xl uppercase font-bold">Carte de Localisation du Restaurant</h3>
+              <p class="text-xs text-gray-600 max-w-sm">
+                Emplacement à renseigner dans les paramètres de l’administration pour afficher l’itinéraire exact vers <strong>${s.restaurantName}</strong>.
+              </p>
+              <span class="px-3 py-1 rounded bg-brandWhite border border-gray-300 text-[11px] font-bold uppercase">Zone de retrait unique sur place</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderClientFaq() {
+      const faqs = [
+        { q: 'Comment passer une commande ?', a: 'Parcourez « Notre menu », sélectionnez vos burgers, poulets ou combos, choisissez vos options et cliquez sur « Ajouter au panier ». Validez ensuite votre panier en indiquant votre nom et téléphone.' },
+        { q: 'Puis-je commander sans compte ?', a: 'Oui, absolument. Aucune création de compte ni mot de passe n’est exigé pour commander sur American Burger.' },
+        { q: 'Comment payer avec Wave ?', a: 'Lors de la validation de commande, sélectionnez l’option « Payer avec Wave ». Suivez les instructions sur l’écran de paiement dédié pour confirmer votre transfert mobile.' },
+        { q: 'Puis-je payer directement au restaurant ?', a: 'Oui. Choisissez l’option « Payer sur place » lors de la commande et réglez directement au comptoir lorsque vous venez récupérer votre repas.' },
+        { q: 'Où récupérer ma commande ?', a: `Toutes les commandes sont à récupérer directement sur place au comptoir de notre restaurant unique (${appState.settings.address}). Nous ne proposons pas de livraison.` },
+        { q: 'Comment suivre ma commande ?', a: 'Rendez-vous dans la rubrique « Suivi commande » et saisissez votre numéro de commande (ex: AB-2026-104) pour voir chaque étape en temps réel.' },
+        { q: 'Puis-je modifier une commande ?', a: 'Tant que votre commande est au statut « Commande reçue », vous pouvez contacter le restaurant par téléphone ou WhatsApp pour demander un ajustement.' }
+      ];
+
+      return `
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-8">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-widest text-brandRed">Aide & Questions Fréquentes</span>
+            <h1 class="font-display text-4xl sm:text-5xl font-bold uppercase mt-1">Foire Aux Questions (FAQ)</h1>
+          </div>
+
+          <div class="divide-y divide-gray-200 border-t border-b border-gray-200">
+            ${faqs.map((item, idx) => {
+              const isOpen = appState.openFaqIdx === idx;
+              return `
+                <div class="py-4">
+                  <button onclick="toggleFaqItem(${idx})" class="w-full flex items-center justify-between text-left py-2">
+                    <span class="font-display text-xl font-bold uppercase ${isOpen ? 'text-brandRed' : 'text-brandBlack'}">${item.q}</span>
+                    <span class="text-2xl font-bold ml-4">${isOpen ? '&minus;' : '&plus;'}</span>
+                  </button>
+                  ${isOpen ? `<p class="pt-2 pb-2 text-sm text-gray-600 leading-relaxed">${item.a}</p>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleFaqItem(idx) {
+      appState.openFaqIdx = appState.openFaqIdx === idx ? -1 : idx;
+      render();
+    }
+
+    // Helpers Menu
+    function setMenuCategory(cat) { appState.menuFilter.category = cat; render(); }
+    function updateMenuSearch(val) { appState.menuFilter.search = val; render(); }
+    function toggleMenuPromoFilter() { appState.menuFilter.onlyPromo = !appState.menuFilter.onlyPromo; render(); }
+    function resetMenuFilters() { appState.menuFilter = { category: 'Tout', search: '', onlyPromo: false }; render(); }
+
+    // =========================================================================
+    // 15. ESPACE ADMINISTRATEUR COMPLET (6 VUES SYNCHRONISÉES)
+    // =========================================================================
+    function renderAdminShell() {
+      // PAGE 1 ADMIN : CONNEXION
+      if (!appState.adminAuthenticated) {
+        return `
+          <div class="min-h-screen bg-brandBlack flex items-center justify-center p-4">
+            <div class="bg-brandWhite w-full max-w-md rounded-2xl p-8 shadow-2xl space-y-6">
+              <div class="text-center space-y-2">
+                <div class="w-12 h-12 mx-auto rounded-xl bg-brandRed text-brandWhite font-display font-bold text-2xl flex items-center justify-center">AB</div>
+                <h1 class="font-display text-3xl font-bold uppercase">${appState.settings.restaurantName}</h1>
+                <p class="text-xs font-bold uppercase tracking-widest text-gray-500">Espace Administrateur Sécurisé</p>
+              </div>
+
+              <div class="p-3 rounded-lg bg-brandGray text-xs text-gray-600">
+                <strong>Accès Démo :</strong> admin@americanburger.sn / admin2026
+              </div>
+
+              <form onsubmit="submitAdminLogin(event)" class="space-y-4">
+                <div>
+                  <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Adresse e-mail</label>
+                  <input id="adm-email" type="email" required value="admin@americanburger.sn" class="w-full px-4 py-3 rounded-lg border border-gray-300 text-sm focus:outline-none focus:border-brandRed" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Mot de passe</label>
+                  <div class="relative">
+                    <input id="adm-pass" type="${appState.adminShowPassword ? 'text' : 'password'}" required value="admin2026" class="w-full px-4 py-3 rounded-lg border border-gray-300 text-sm pr-16 focus:outline-none focus:border-brandRed" />
+                    <button type="button" onclick="toggleAdminPasswordVisibility()" class="absolute right-3 top-3 text-xs font-bold text-gray-500 hover:text-brandBlack">
+                      ${appState.adminShowPassword ? 'Masquer' : 'Afficher'}
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" class="w-full py-3.5 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-lg uppercase font-bold tracking-wider">
+                  Se Connecter
+                </button>
+              </form>
+
+              <div class="text-center pt-2 border-t border-gray-200">
+                <button onclick="goClient('home')" class="text-xs font-bold text-gray-600 hover:text-brandRed">&larr; Retourner au site client</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const ap = appState.adminPage;
+      const newOrdersCount = appState.orders.filter(o => o.status === 'recue').length;
+
+      let adminContent = '';
+      switch (ap) {
+        case 'dashboard': adminContent = renderAdminDashboard(); break;
+        case 'orders': adminContent = renderAdminOrders(); break;
+        case 'products': adminContent = renderAdminProducts(); break;
+        case 'categories': adminContent = renderAdminCategories(); break;
+        case 'settings': adminContent = renderAdminSettings(); break;
+        default: adminContent = renderAdminDashboard();
+      }
+
+      return `
+        <div class="min-h-screen bg-brandGray flex flex-col lg:flex-row">
+          <!-- BARRE LATÉRALE ADMIN -->
+          <aside class="w-full lg:w-64 bg-brandBlack text-brandWhite flex-shrink-0 flex flex-col justify-between">
+            <div>
+              <div class="p-5 border-b border-white/15 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                  <div class="w-9 h-9 rounded-lg bg-brandRed flex items-center justify-center font-display font-bold text-lg">AB</div>
+                  <div>
+                    <span class="font-display text-lg font-bold uppercase block leading-none">Administration</span>
+                    <span class="text-[10px] text-brandYellow uppercase font-bold">Restaurant Unique</span>
+                  </div>
+                </div>
+                <button onclick="goClient('home')" class="lg:hidden px-3 py-1.5 rounded bg-white/10 text-xs font-bold">Site Client</button>
+              </div>
+
+              <nav class="p-3 flex lg:flex-col overflow-x-auto no-scrollbar gap-1.5">
+                ${[
+                  { id: 'dashboard', label: 'Tableau de bord', icon: '📊' },
+                  { id: 'orders', label: 'Commandes', icon: '🧾', badge: newOrdersCount },
+                  { id: 'products', label: 'Produits & Menu', icon: '🍔' },
+                  { id: 'categories', label: 'Catégories', icon: '📂' },
+                  { id: 'settings', label: 'Paramètres', icon: '⚙️' }
+                ].map(item => `
+                  <button 
+                    onclick="goAdmin('${item.id}')" 
+                    class="flex items-center justify-between px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${ap === item.id ? 'bg-brandRed text-brandWhite' : 'text-gray-300 hover:bg-white/10'}"
+                  >
+                    <span class="flex items-center space-x-2.5"><span>${item.icon}</span><span>${item.label}</span></span>
+                    ${item.badge > 0 ? `<span class="ml-2 px-2 py-0.5 rounded-full bg-brandYellow text-brandBlack text-[10px] font-extrabold">${item.badge}</span>` : ''}
+                  </button>
+                `).join('')}
+              </nav>
+            </div>
+
+            <div class="hidden lg:block p-4 border-t border-white/15 space-y-2">
+              <button onclick="goClient('home')" class="w-full py-2.5 px-4 rounded-lg bg-brandYellow text-brandBlack text-xs font-extrabold uppercase tracking-wider hover:bg-brandWhite transition-colors">
+                Voir le Site Client &rarr;
+              </button>
+              <button onclick="adminLogout()" class="w-full py-2 text-xs text-gray-400 hover:text-brandWhite">
+                Déconnexion Admin
+              </button>
+            </div>
+          </aside>
+
+          <!-- ZONE DE CONTENU CENTRAL ADMIN -->
+          <div class="flex-1 p-4 sm:p-8 overflow-y-auto animate-view">
+            ${adminContent}
+          </div>
+        </div>
+      `;
+    }
+
+    function submitAdminLogin(e) {
+      e.preventDefault();
+      appState.adminAuthenticated = true;
+      showToast('Connexion administrateur réussie');
+      render();
+    }
+
+    function toggleAdminPasswordVisibility() {
+      appState.adminShowPassword = !appState.adminShowPassword;
+      render();
+    }
+
+    function adminLogout() {
+      appState.adminAuthenticated = false;
+      goClient('home');
+    }
+
+    // PAGE 2 ADMIN : TABLEAU DE BORD
+    function renderAdminDashboard() {
+      const countNew = appState.orders.filter(o => o.status === 'recue').length;
+      const countPrep = appState.orders.filter(o => o.status === 'preparation' || o.status === 'acceptee').length;
+      const countReady = appState.orders.filter(o => o.status === 'prete').length;
+      const countPicked = appState.orders.filter(o => o.status === 'recuperee').length;
+      const validOrders = appState.orders.filter(o => o.status !== 'annulee');
+      const totalRevenue = validOrders.reduce((s, o) => s + o.total, 0);
+
+      return `
+        <div class="space-y-8 max-w-7xl mx-auto">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="font-display text-3xl sm:text-4xl font-bold uppercase">Tableau de Bord</h1>
+              <p class="text-xs text-gray-600">Vue d’ensemble en temps réel des commandes à retirer au restaurant.</p>
+            </div>
+            ${countNew > 0 ? `
+              <button onclick="goAdmin('orders')" class="px-4 py-2.5 rounded-xl bg-brandRed text-brandWhite text-xs font-bold uppercase tracking-wider animate-pulse">
+                🔔 ${countNew} nouvelle(s) commande(s) à traiter !
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- CARTES KPI -->
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="bg-brandWhite p-5 rounded-xl border-l-4 border-brandRed shadow-sm">
+              <span class="text-xs font-bold uppercase text-gray-500">Nouvelles</span>
+              <p class="font-display text-3xl font-bold text-brandRed mt-1">${countNew}</p>
+            </div>
+            <div class="bg-brandWhite p-5 rounded-xl border-l-4 border-brandYellow shadow-sm">
+              <span class="text-xs font-bold uppercase text-gray-500">En préparation</span>
+              <p class="font-display text-3xl font-bold text-brandBlack mt-1">${countPrep}</p>
+            </div>
+            <div class="bg-brandWhite p-5 rounded-xl border-l-4 border-emerald-600 shadow-sm">
+              <span class="text-xs font-bold uppercase text-gray-500">Prêtes retrait</span>
+              <p class="font-display text-3xl font-bold text-emerald-700 mt-1">${countReady}</p>
+            </div>
+            <div class="bg-brandWhite p-5 rounded-xl border-l-4 border-brandBlack shadow-sm">
+              <span class="text-xs font-bold uppercase text-gray-500">Récupérées</span>
+              <p class="font-display text-3xl font-bold text-brandBlack mt-1">${countPicked}</p>
+            </div>
+            <div class="col-span-2 lg:col-span-1 bg-brandBlack text-brandWhite p-5 rounded-xl shadow-sm">
+              <span class="text-xs font-bold uppercase text-brandYellow">Total du jour (${validOrders.length})</span>
+              <p class="font-display text-2xl font-bold mt-1">${formatFCFA(totalRevenue)}</p>
+            </div>
+          </div>
+
+          <!-- COMMANDES RÉCENTES -->
+          <div class="bg-brandWhite rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h2 class="font-display text-xl font-bold uppercase">Commandes Récentes</h2>
+              <button onclick="goAdmin('orders')" class="text-xs font-bold text-brandRed hover:underline">Gérer toutes les commandes &rarr;</button>
+            </div>
+            <div class="divide-y divide-gray-200">
+              ${appState.orders.slice(0, 6).map(ord => `
+                <div onclick="openAdminOrderDetail('${ord.id}')" class="px-6 py-4 hover:bg-brandGray/60 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center space-x-2.5">
+                      <span class="font-display text-lg font-bold text-brandBlack">${ord.id}</span>
+                      <span class="text-xs font-semibold text-gray-700">${ord.customerFirstName} ${ord.customerLastName}</span>
+                      <span class="text-xs text-gray-400">· ${ord.phone}</span>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-0.5">${ord.items.map(i => `${i.qty}× ${i.name}`).join(', ')}</p>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-xs font-bold px-2.5 py-1 rounded ${ord.paymentMethod === 'wave' ? 'bg-waveBlue/20 text-waveDark' : 'bg-brandGray text-brandBlack'}">
+                      ${ord.paymentMethod === 'wave' ? 'Wave' : 'Sur place'}
+                    </span>
+                    ${renderAdminStatusBadge(ord.status)}
+                    <span class="font-display text-lg font-bold w-24 text-right">${formatFCFA(ord.total)}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminStatusBadge(status) {
+      const map = {
+        recue: 'bg-brandRed text-brandWhite',
+        acceptee: 'bg-blue-600 text-brandWhite',
+        preparation: 'bg-brandYellow text-brandBlack',
+        prete: 'bg-emerald-600 text-brandWhite',
+        recuperee: 'bg-brandBlack text-brandWhite',
+        annulee: 'bg-gray-300 text-gray-700'
+      };
+      const labelMap = {
+        recue: 'Nouvelle',
+        acceptee: 'Acceptée',
+        preparation: 'En préparation',
+        prete: 'Prête retrait',
+        recuperee: 'Récupérée',
+        annulee: 'Annulée'
+      };
+      return `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${map[status] || 'bg-gray-200'}">${labelMap[status] || status}</span>`;
+    }
+
+    // PAGE 3 ADMIN : GESTION DES COMMANDES
+    function renderAdminOrders() {
+      const f = appState.adminOrderFilter;
+      const list = f === 'all' ? appState.orders : appState.orders.filter(o => o.status === f);
+
+      return `
+        <div class="space-y-6 max-w-7xl mx-auto">
+          <div>
+            <h1 class="font-display text-3xl sm:text-4xl font-bold uppercase">Gestion des Commandes</h1>
+            <p class="text-xs text-gray-600">Cliquez sur une commande pour changer son statut (synchronisé en direct avec le suivi client).</p>
+          </div>
+
+          <!-- Filtres Statut -->
+          <div class="flex flex-wrap gap-2">
+            ${[
+              { key: 'all', label: 'Toutes' },
+              { key: 'recue', label: 'Nouvelles' },
+              { key: 'acceptee', label: 'Acceptées' },
+              { key: 'preparation', label: 'En préparation' },
+              { key: 'prete', label: 'Prêtes' },
+              { key: 'recuperee', label: 'Récupérées' },
+              { key: 'annulee', label: 'Annulées' }
+            ].map(tab => `
+              <button onclick="setAdminOrderFilter('${tab.key}')" class="px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider ${f === tab.key ? 'bg-brandBlack text-brandWhite' : 'bg-brandWhite border border-gray-300 text-brandBlack hover:border-brandBlack'}">
+                ${tab.label}
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- Tableau des commandes -->
+          <div class="bg-brandWhite rounded-2xl border border-gray-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-brandGray border-b border-gray-200 uppercase text-gray-600 font-bold">
+                  <th class="py-3.5 px-4">N° Commande</th>
+                  <th class="py-3.5 px-4">Client</th>
+                  <th class="py-3.5 px-4">Téléphone</th>
+                  <th class="py-3.5 px-4">Date & Heure</th>
+                  <th class="py-3.5 px-4">Montant</th>
+                  <th class="py-3.5 px-4">Paiement</th>
+                  <th class="py-3.5 px-4">Statut</th>
+                  <th class="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200">
+                ${list.map(ord => `
+                  <tr class="hover:bg-brandGray/40">
+                    <td class="py-3.5 px-4 font-display text-base font-bold text-brandRed">${ord.id}</td>
+                    <td class="py-3.5 px-4 font-semibold">${ord.customerFirstName} ${ord.customerLastName}</td>
+                    <td class="py-3.5 px-4">${ord.phone}</td>
+                    <td class="py-3.5 px-4 text-gray-500">${ord.createdAt}</td>
+                    <td class="py-3.5 px-4 font-bold">${formatFCFA(ord.total)}</td>
+                    <td class="py-3.5 px-4">${ord.paymentStatus}</td>
+                    <td class="py-3.5 px-4">${renderAdminStatusBadge(ord.status)}</td>
+                    <td class="py-3.5 px-4 text-right">
+                      <button onclick="openAdminOrderDetail('${ord.id}')" class="px-3.5 py-1.5 rounded-lg bg-brandBlack text-brandWhite font-bold uppercase hover:bg-brandRed transition-colors">
+                        Ouvrir
+                      </button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function setAdminOrderFilter(key) { appState.adminOrderFilter = key; render(); }
+
+    function openAdminOrderDetail(orderId) {
+      const ord = appState.orders.find(o => o.id === orderId);
+      if (!ord) return;
+
+      openAdminModal(`
+        <div class="space-y-6">
+          <div class="border-b border-gray-200 pb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold uppercase text-brandRed">Fiche Commande Restaurant</span>
+              <h2 class="font-display text-3xl font-bold">${ord.id}</h2>
+              <p class="text-xs text-gray-600">${ord.customerFirstName} ${ord.customerLastName} · <strong>${ord.phone}</strong> ${ord.email ? `· ${ord.email}` : ''}</p>
+            </div>
+            ${renderAdminStatusBadge(ord.status)}
+          </div>
+
+          <!-- Produits & Options -->
+          <div class="bg-brandGray rounded-xl p-4 space-y-2.5">
+            <h3 class="font-display text-base font-bold uppercase">Contenu à préparer</h3>
+            <div class="divide-y divide-gray-300">
+              ${ord.items.map(i => `
+                <div class="py-2 flex justify-between text-xs">
+                  <div>
+                    <strong class="text-sm">${i.qty}× ${i.name}</strong>
+                    ${i.options?.length ? `<p class="text-gray-600 mt-0.5">${i.options.join(' • ')}</p>` : ''}
+                  </div>
+                  <span class="font-bold">${formatFCFA(i.unitPrice * i.qty)}</span>
+                </div>
+              `).join('')}
+            </div>
+            <div class="flex justify-between font-extrabold text-base pt-2 border-t border-gray-300">
+              <span>Total (${ord.paymentStatus})</span>
+              <span class="text-brandRed">${formatFCFA(ord.total)}</span>
+            </div>
+          </div>
+
+          <!-- Actions de changement de statut -->
+          <div class="space-y-2.5">
+            <h3 class="font-display text-base font-bold uppercase">Mettre à jour l'avancement (Notifie le client)</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button onclick="changeOrderStatus('${ord.id}', 'acceptee')" class="py-2.5 px-3 rounded-lg bg-blue-600 text-brandWhite text-xs font-bold uppercase hover:opacity-90">1. Accepter</button>
+              <button onclick="changeOrderStatus('${ord.id}', 'preparation')" class="py-2.5 px-3 rounded-lg bg-brandYellow text-brandBlack text-xs font-bold uppercase hover:opacity-90">2. En préparation</button>
+              <button onclick="changeOrderStatus('${ord.id}', 'prete')" class="py-2.5 px-3 rounded-lg bg-emerald-600 text-brandWhite text-xs font-bold uppercase hover:opacity-90">3. Prête retrait</button>
+              <button onclick="changeOrderStatus('${ord.id}', 'recuperee')" class="py-2.5 px-3 rounded-lg bg-brandBlack text-brandWhite text-xs font-bold uppercase hover:opacity-90">4. Confirmer retrait</button>
+              <button onclick="changeOrderStatus('${ord.id}', 'annulee')" class="py-2.5 px-3 rounded-lg bg-brandRed text-brandWhite text-xs font-bold uppercase hover:opacity-90">Refuser / Annuler</button>
+            </div>
+          </div>
+
+          <!-- Historique des statuts -->
+          <div class="text-xs text-gray-500 space-y-1 border-t border-gray-200 pt-3">
+            <strong class="uppercase text-gray-700 block">Historique :</strong>
+            ${(ord.history || []).map(h => `<div>• ${h.time} — ${h.status}</div>`).join('')}
+          </div>
+        </div>
+      `);
+    }
+
+    function changeOrderStatus(orderId, newStatus) {
+      const ord = appState.orders.find(o => o.id === orderId);
+      if (!ord) return;
+
+      ord.status = newStatus;
+      if (newStatus === 'recuperee' && ord.paymentMethod === 'onsite') {
+        ord.paymentStatus = 'Payé sur place';
+      }
+
+      const stepObj = ORDER_STATUS_STEPS.find(s => s.key === newStatus);
+      const label = stepObj ? stepObj.label : 'Commande annulée';
+      const timeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      ord.history = ord.history || [];
+      ord.history.push({ status: label, time: timeStr });
+
+      persistAll();
+      openAdminOrderDetail(orderId);
+      render();
+      showToast(`📲 Notification WhatsApp/SMS client (${ord.phone}) : Commande ${ord.id} → « ${label} »`);
+    }
+
+    // PAGE 4 ADMIN : GESTION DES PRODUITS
+    function renderAdminProducts() {
+      return `
+        <div class="space-y-6 max-w-7xl mx-auto">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="font-display text-3xl sm:text-4xl font-bold uppercase">Gestion des Produits</h1>
+              <p class="text-xs text-gray-600">Ajoutez, modifiez ou activez/désactivez les produits visibles sur le menu client.</p>
+            </div>
+            <button onclick="openAdminProductForm(null)" class="px-5 py-3 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite text-xs font-bold uppercase tracking-wider">
+              + Ajouter un Produit
+            </button>
+          </div>
+
+          <div class="bg-brandWhite rounded-2xl border border-gray-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-brandGray border-b border-gray-200 uppercase text-gray-600 font-bold">
+                  <th class="py-3.5 px-4">Image</th>
+                  <th class="py-3.5 px-4">Nom du produit</th>
+                  <th class="py-3.5 px-4">Catégorie</th>
+                  <th class="py-3.5 px-4">Prix</th>
+                  <th class="py-3.5 px-4">Disponibilité</th>
+                  <th class="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200">
+                ${appState.products.map(prod => `
+                  <tr>
+                    <td class="py-3 px-4"><img src="${prod.image}" alt="${prod.name}" class="w-12 h-12 rounded-lg object-cover bg-brandGray" /></td>
+                    <td class="py-3 px-4">
+                      <strong class="text-sm block">${prod.name}</strong>
+                      ${prod.promoBadge ? `<span class="px-2 py-0.5 rounded bg-brandYellow text-brandBlack text-[10px] font-bold">${prod.promoBadge}</span>` : ''}
+                    </td>
+                    <td class="py-3 px-4">${prod.category}</td>
+                    <td class="py-3 px-4 font-bold">${formatFCFA(prod.price)}</td>
+                    <td class="py-3 px-4">
+                      <button onclick="toggleAdminProductAvailability('${prod.id}')" class="px-3 py-1 rounded-full font-bold text-[11px] ${prod.available ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-brandRed'}">
+                        ${prod.available ? '● Disponible' : '○ Indisponible'}
+                      </button>
+                    </td>
+                    <td class="py-3 px-4 text-right space-x-2">
+                      <button onclick="openAdminProductForm('${prod.id}')" class="px-3 py-1.5 rounded bg-brandGray hover:bg-brandBlack hover:text-brandWhite font-bold">Modifier</button>
+                      <button onclick="deleteAdminProduct('${prod.id}')" class="px-3 py-1.5 rounded bg-red-50 text-brandRed hover:bg-brandRed hover:text-brandWhite font-bold">Supprimer</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleAdminProductAvailability(prodId) {
+      const prod = appState.products.find(p => p.id === prodId);
+      if (!prod) return;
+      prod.available = !prod.available;
+      persistAll();
+      render();
+      showToast(`Disponibilité mise à jour : ${prod.name}`);
+    }
+
+    function deleteAdminProduct(prodId) {
+      appState.products = appState.products.filter(p => p.id !== prodId);
+      persistAll();
+      render();
+      showToast('Produit supprimé du catalogue');
+    }
+
+    function openAdminProductForm(prodId) {
+      const existing = prodId ? appState.products.find(p => p.id === prodId) : null;
+      const defaultImg = 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80';
+
+      openAdminModal(`
+        <div class="space-y-5">
+          <h2 class="font-display text-2xl font-bold uppercase">${existing ? 'Modifier le Produit' : 'Nouveau Produit'}</h2>
+          <form onsubmit="saveAdminProductForm(event, '${existing ? existing.id : ''}')" class="space-y-4 text-xs">
+            <div>
+              <label class="block font-bold uppercase mb-1">Nom du produit *</label>
+              <input id="ap-name" type="text" required value="${existing ? existing.name : ''}" placeholder="Ex: Triple Smash Burger (Démo)" class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold uppercase mb-1">Catégorie *</label>
+                <select id="ap-cat" class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm bg-brandWhite">
+                  ${appState.categories.map(c => `<option value="${c.name}" ${existing && existing.category === c.name ? 'selected' : ''}>${c.name}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold uppercase mb-1">Prix (FCFA) *</label>
+                <input id="ap-price" type="number" required min="100" step="100" value="${existing ? existing.price : 4500}" class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold uppercase mb-1">Badge Promotionnel (Optionnel)</label>
+                <input id="ap-badge" type="text" value="${existing && existing.promoBadge ? existing.promoBadge : ''}" placeholder="Ex: Nouveau, -15% Promo" class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm" />
+              </div>
+              <div>
+                <label class="block font-bold uppercase mb-1">Disponibilité</label>
+                <select id="ap-avail" class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm bg-brandWhite">
+                  <option value="true" ${!existing || existing.available ? 'selected' : ''}>Disponible</option>
+                  <option value="false" ${existing && !existing.available ? 'selected' : ''}>Indisponible</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold uppercase mb-1">URL Photographie *</label>
+              <input id="ap-image" type="url" required value="${existing ? existing.image : defaultImg}" class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold uppercase mb-1">Description *</label>
+              <textarea id="ap-desc" rows="3" required class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">${existing ? existing.description : ''}</textarea>
+            </div>
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-brandRed text-brandWhite font-display text-base uppercase font-bold tracking-wider">
+              Enregistrer le Produit
+            </button>
+          </form>
+        </div>
+      `);
+    }
+
+    function saveAdminProductForm(e, existingId) {
+      e.preventDefault();
+      const name = document.getElementById('ap-name').value.trim();
+      const category = document.getElementById('ap-cat').value;
+      const price = Number(document.getElementById('ap-price').value);
+      const promoBadge = document.getElementById('ap-badge').value.trim() || null;
+      const available = document.getElementById('ap-avail').value === 'true';
+      const image = document.getElementById('ap-image').value.trim();
+      const description = document.getElementById('ap-desc').value.trim();
+
+      if (existingId) {
+        const prod = appState.products.find(p => p.id === existingId);
+        if (prod) {
+          Object.assign(prod, { name, category, price, promoBadge, isPromo: Boolean(promoBadge), available, image, description });
+        }
+      } else {
+        appState.products.unshift({
+          id: 'prod-' + Date.now(),
+          name,
+          category,
+          price,
+          oldPrice: null,
+          promoBadge,
+          isPromo: Boolean(promoBadge),
+          isBestseller: false,
+          available,
+          description,
+          image,
+          optionGroups: category === 'Burgers' ? ['size_burger', 'supplements_burger', 'sauces'] : ['sauces']
+        });
+      }
+
+      persistAll();
+      closeAdminModal();
+      render();
+      showToast('Catalogue mis à jour sur le site client');
+    }
+
+    // PAGE 5 ADMIN : GESTION DES CATÉGORIES
+    function renderAdminCategories() {
+      const sorted = [...appState.categories].sort((a, b) => a.order - b.order);
+
+      return `
+        <div class="space-y-6 max-w-4xl mx-auto">
+          <div class="flex items-center justify-between">
+            <div>
+              <h1 class="font-display text-3xl sm:text-4xl font-bold uppercase">Gestion des Catégories</h1>
+              <p class="text-xs text-gray-600">Organisez l’ordre d’affichage ou ajoutez de nouvelles rubriques au menu.</p>
+            </div>
+          </div>
+
+          <form onsubmit="addAdminCategory(event)" class="bg-brandWhite p-4 rounded-xl border border-gray-200 flex flex-col sm:flex-row gap-3">
+            <input id="ac-icon" type="text" value="🍔" maxlength="4" class="w-16 px-3 py-2.5 rounded-lg border border-gray-300 text-center text-base" />
+            <input id="ac-name" type="text" required placeholder="Nom de la nouvelle catégorie..." class="flex-1 px-4 py-2.5 rounded-lg border border-gray-300 text-sm" />
+            <button type="submit" class="px-6 py-2.5 rounded-lg bg-brandRed text-brandWhite text-xs font-bold uppercase">Ajouter</button>
+          </form>
+
+          <div class="bg-brandWhite rounded-2xl border border-gray-200 divide-y divide-gray-200">
+            ${sorted.map((cat, idx) => `
+              <div class="p-4 flex items-center justify-between gap-4">
+                <div class="flex items-center space-x-3">
+                  <span class="w-7 h-7 rounded bg-brandGray text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+                  <span class="text-xl">${cat.icon}</span>
+                  <strong class="font-display text-lg uppercase">${cat.name}</strong>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <button onclick="moveCategoryOrder('${cat.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded bg-brandGray text-xs font-bold disabled:opacity-40">&uarr;</button>
+                  <button onclick="moveCategoryOrder('${cat.id}', 1)" ${idx === sorted.length - 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded bg-brandGray text-xs font-bold disabled:opacity-40">&darr;</button>
+                  <button onclick="deleteAdminCategory('${cat.id}')" class="px-3 py-1 rounded bg-red-50 text-brandRed text-xs font-bold">Supprimer</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function addAdminCategory(e) {
+      e.preventDefault();
+      const icon = document.getElementById('ac-icon').value.trim() || '🍔';
+      const name = document.getElementById('ac-name').value.trim();
+      appState.categories.push({
+        id: 'cat-' + Date.now(),
+        name,
+        icon,
+        order: appState.categories.length + 1,
+        image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80'
+      });
+      persistAll();
+      render();
+      showToast(`Catégorie « ${name} » ajoutée`);
+    }
+
+    function moveCategoryOrder(catId, dir) {
+      const sorted = [...appState.categories].sort((a, b) => a.order - b.order);
+      const idx = sorted.findIndex(c => c.id === catId);
+      const swapIdx = idx + dir;
+      if (swapIdx < 0 || swapIdx >= sorted.length) return;
+      const tempOrder = sorted[idx].order;
+      sorted[idx].order = sorted[swapIdx].order;
+      sorted[swapIdx].order = tempOrder;
+      appState.categories = sorted;
+      persistAll();
+      render();
+    }
+
+    function deleteAdminCategory(catId) {
+      appState.categories = appState.categories.filter(c => c.id !== catId);
+      persistAll();
+      render();
+      showToast('Catégorie supprimée');
+    }
+
+    // PAGE 6 ADMIN : PARAMÈTRES SIMPLES DU RESTAURANT
+    function renderAdminSettings() {
+      const s = appState.settings;
+      return `
+        <div class="max-w-3xl mx-auto space-y-6">
+          <div>
+            <h1 class="font-display text-3xl sm:text-4xl font-bold uppercase">Paramètres du Restaurant</h1>
+            <p class="text-xs text-gray-600">Toute modification ici est immédiatement répercutée sur le site public (Accueil, Contact et Footer).</p>
+          </div>
+
+          <form onsubmit="saveAdminSettings(event)" class="bg-brandWhite p-6 sm:p-8 rounded-2xl border border-gray-200 space-y-4 text-xs shadow-sm">
+            <div>
+              <label class="block font-bold uppercase mb-1">Nom du restaurant</label>
+              <input id="st-name" type="text" required value="${s.restaurantName}" class="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm font-bold" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block font-bold uppercase mb-1">Numéro de téléphone</label>
+                <input id="st-phone" type="text" required value="${s.phone}" class="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm" />
+              </div>
+              <div>
+                <label class="block font-bold uppercase mb-1">Numéro WhatsApp</label>
+                <input id="st-whatsapp" type="text" required value="${s.whatsapp}" class="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold uppercase mb-1">Adresse du restaurant (Retrait sur place)</label>
+              <input id="st-address" type="text" required value="${s.address}" class="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold uppercase mb-1">Horaires d'ouverture</label>
+              <input id="st-hours" type="text" required value="${s.hours}" class="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold uppercase mb-1">Informations pratiques de retrait</label>
+              <textarea id="st-pickup" rows="3" required class="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm">${s.pickupInfo}</textarea>
+            </div>
+            <button type="submit" class="px-8 py-3.5 rounded-xl bg-brandRed hover:bg-brandRedDark text-brandWhite font-display text-base uppercase font-bold tracking-wider">
+              Enregistrer les Paramètres
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    function saveAdminSettings(e) {
+      e.preventDefault();
+      appState.settings.restaurantName = document.getElementById('st-name').value.trim();
+      appState.settings.phone = document.getElementById('st-phone').value.trim();
+      appState.settings.whatsapp = document.getElementById('st-whatsapp').value.trim();
+      appState.settings.address = document.getElementById('st-address').value.trim();
+      appState.settings.hours = document.getElementById('st-hours').value.trim();
+      appState.settings.pickupInfo = document.getElementById('st-pickup').value.trim();
+      persistAll();
+      render();
+      showToast('Paramètres du restaurant enregistrés');
+    }
+
+    // =========================================================================
+    // 16. MODALE ADMIN & SYSTÈME DE NOTIFICATIONS TOAST
+    // =========================================================================
+    function openAdminModal(html) {
+      const modal = document.getElementById('admin-modal');
+      const content = document.getElementById('admin-modal-content');
+      if (!modal || !content) return;
+      content.innerHTML = html;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAdminModal() {
+      const modal = document.getElementById('admin-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto bg-brandBlack text-brandWhite border-l-4 border-brandYellow px-4 py-3 rounded-lg shadow-xl text-xs font-semibold transition-all duration-300 transform translate-y-2 opacity-0';
+      el.textContent = msg;
+      container.appendChild(el);
+
+      requestAnimationFrame(() => {
+        el.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    // Initialisation
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+    });
+  </script>
+</body>
+</html>
